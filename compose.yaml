@@ -1,0 +1,80 @@
+name: skyshelf
+x-postgres-client: &db
+  PGHOST: db
+  PGDATABASE: ${SKY_DB:-skyshelf}
+  PGUSER: skyshelf
+  PGPASSWORD: ${SKY_PASSWORD:?Run the setup script}
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SKY_PG_ADMIN:?Run the setup script}
+      SKY_PASSWORD: ${SKY_PASSWORD:?Run the setup script}
+    volumes:
+      - storage:/var/lib/postgresql/data
+      - ./server/init-db.sh:/docker-entrypoint-initdb.d/10-skyshelf.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U skyshelf -d skyshelf"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  app:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    image: skyshelf-server:1.1
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *db
+      SKY_BOOTSTRAP: ${SKY_BOOTSTRAP:?Run the setup script}
+      SKY_MAX_MIB: ${SKY_MAX_MIB:-512}
+      SKY_QUOTA_MIB: ${SKY_QUOTA_MIB:-10240}
+    read_only: true
+    tmpfs:
+      - /tmp:size=1152m,mode=1777
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8950/health',timeout=3)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+    security_opt:
+      - no-new-privileges:true
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${SKY_HOST:?Run the setup script}:8443:8443"
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      SKY_HOST: ${SKY_HOST}
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy_config:/config
+  backup:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      <<: *db
+      SKY_BACKUP_HOURS: ${SKY_BACKUP_HOURS:-24}
+      SKY_RETENTION: ${SKY_RETENTION:-7}
+    volumes:
+      - ./backups:/backups
+      - ./server/backup.sh:/backup.sh:ro
+      - ./server/restore.sh:/restore.sh:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]
+volumes:
+  storage:
+  certificates:
+  proxy_config:

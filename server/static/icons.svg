@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="brand" viewBox="0 0 32 30">
+    <path fill="#69ebc4" d="M0 20 16 0l16 20-16-8z"/>
+    <path fill="#fff" d="M3 28l13-11 13 11-13-4z"/>
+  </symbol>
+  <symbol id="overview" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="flights" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M10 9h6m-6 5h4M3 8h3m-3 8h3"/></symbol>
+  <symbol id="routes" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M9 6h8a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h8"/></symbol>
+  <symbol id="media" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m4 17 5-5 5 5 3-3 4 4"/><circle cx="15" cy="8.5" r="1.5"/></symbol>
+  <symbol id="firmware" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1m0-17a4 4 0 0 1 0 8m2 4q4 0 4 5"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+  <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 4v6h-6m6 0a8.2 8.2 0 0 0-15-3M4 20v-6h6m-6 0a8.2 8.2 0 0 0 15 3"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="logout" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m0-8h11m-5-5 5 5-5 5"/></symbol>
+  <symbol id="remove" viewBox="0 0 24 24"><path d="M4 7h16M9 6V3h6v3M6 7l1 14h10l1-14m-8 4v6m4-6v6"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+  <symbol id="mountain" viewBox="0 0 24 24"><path d="M2 20 9 7l4 7 4-9 6 15H2z"/></symbol>
+  <symbol id="battery" viewBox="0 0 24 24"><rect x="2" y="6" width="18" height="12" rx="2"/><path d="M23 10v4M6 10v4m4-4v4m4-4v4"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6q0-2 2-2h5l2 3h9q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2q4 3 9 3v6q-1 7-9 11-8-4-9-11V5q5 0 9-3zM8 12l3 3 5-6"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8L7 20z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="location" viewBox="0 0 24 24"><path d="M20 10q0 4-8 12-8-8-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="sync" viewBox="0 0 24 24"><path d="M3 18h3m12 0h1a4 4 0 0 0 0-8 7 7 0 0 0-14-1q-7 3-2 9m9-6v9m-4-5 4-4 4 4"/></symbol>
+</svg>

@@ -1,0 +1,76 @@
+name: SkyShelf Android
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Core and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - run: bash tests/check.sh
+      - run: npm install --no-save playwright@1.55.1 && npx playwright install --with-deps chromium
+      - run: node tests/smoke.cjs
+      - run: node tests/android-sync.cjs
+      - run: node tests/planner.cjs
+      - run: node tests/panel.cjs
+
+  build:
+    name: ${{ matrix.flavor }} Debug + Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [Offline, Hub, Msdk4, Msdk5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compile both build types without DJI credentials
+        run: ./gradlew --no-daemon --max-workers=2 :app:assemble${{ matrix.flavor }}Debug :app:assemble${{ matrix.flavor }}Release
+      - name: Verify APKs and record checksums
+        env:
+          FLAVOR: ${{ matrix.flavor }}
+        run: |
+          flavor="${FLAVOR,,}"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          base="app/build/outputs/apk/$flavor"
+          debug="$base/debug/app-$flavor-debug.apk"
+          release="$base/release/app-$flavor-release-unsigned.apk"
+          "$tools/apksigner" verify "$debug"
+          for apk in "$debug" "$release"; do
+            unzip -tq "$apk"
+            "$tools/aapt" dump permissions "$apk" > "$RUNNER_TEMP/permissions"
+            if [[ "$flavor" == offline ]]; then
+              if grep -q 'android.permission.INTERNET' "$RUNNER_TEMP/permissions"; then exit 1; fi
+            else
+              grep -q 'android.permission.INTERNET' "$RUNNER_TEMP/permissions"
+            fi
+          done
+          sha256sum "$debug" "$release" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.flavor == 'Offline' || matrix.flavor == 'Hub'
+        with:
+          name: SkyShelf-${{ matrix.flavor }}-debug
+          path: app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

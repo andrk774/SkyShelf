@@ -1,0 +1,658 @@
+[
+  {
+    "name": "DJI Mini 4 Pro",
+    "sdk": "5",
+    "app": "DJI Fly",
+    "note": "DJI RC-N2 или RC-N3. Прошивка аппарата в таблице SDK 5.21.0 — 01.00.1100.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "mini4pro мини 4 про"
+  },
+  {
+    "name": "DJI Mini 3 Pro",
+    "sdk": "5",
+    "app": "DJI Fly",
+    "note": "DJI RC-N1 или RC Pro. Прошивка аппарата в таблице SDK 5.21.0 — 01.00.10.00.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "mini3pro мини 3 про"
+  },
+  {
+    "name": "DJI Mini 3",
+    "sdk": "5",
+    "app": "DJI Fly",
+    "note": "DJI RC-N1. Прошивка аппарата в таблице SDK 5.21.0 — 01.00.05.00.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "mini3 мини 3"
+  },
+  {
+    "name": "DJI Mini 2",
+    "sdk": "4",
+    "app": "DJI Fly",
+    "note": "Проверьте модель по наклейке. Для Mini 2 SE и Mini 4K поддержка SDK отдельно не подтверждена.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "mini2 мини 2"
+  },
+  {
+    "name": "DJI Mini SE",
+    "sdk": "4",
+    "app": "DJI Fly",
+    "note": "Проверьте модель по наклейке. Для Mini 2 SE и Mini 4K поддержка SDK отдельно не подтверждена.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "minise мини се"
+  },
+  {
+    "name": "DJI Mavic Mini",
+    "sdk": "4",
+    "app": "DJI Fly",
+    "note": "Первое поколение Mini. В Android API обозначено MAVIC_MINI.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "mavicmini mini 1 мавик мини"
+  },
+  {
+    "name": "DJI Air 2S",
+    "sdk": "4",
+    "app": "DJI Fly",
+    "note": "В Android API модель выделена отдельно от Mavic Air 2. Проверьте тип пульта.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "air2s эйр 2с"
+  },
+  {
+    "name": "DJI Mavic Air 2",
+    "sdk": "4",
+    "app": "DJI Fly",
+    "note": "В Android API обозначен MAVIC_AIR_2. Сверьте модель с наклейкой аппарата.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "air2 mavicair2 мавик эйр 2"
+  },
+  {
+    "name": "DJI Mavic Air",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Первое поколение Air. Используйте штатный пульт для этого поколения.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "mavicair эйр мавик эйр"
+  },
+  {
+    "name": "DJI Mavic Pro",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Подключение к пульту по USB или к сети Wi-Fi аппарата.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "mavicpro мавик про"
+  },
+  {
+    "name": "DJI Mavic 2 Pro",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "До определения камеры SDK может вернуть общее имя MAVIC_2.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "mavic2pro мавик 2"
+  },
+  {
+    "name": "DJI Mavic 2 Zoom",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "До определения камеры SDK может вернуть общее имя MAVIC_2.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "mavic2zoom мавик 2"
+  },
+  {
+    "name": "DJI Spark",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Подключитесь по Wi-Fi к пульту или самому аппарату.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "спарк"
+  },
+  {
+    "name": "DJI Phantom 3 Standard",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите телефон к сети Wi-Fi штатного пульта.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "p3s фантом 3"
+  },
+  {
+    "name": "DJI Phantom 3 4K",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите телефон к сети Wi-Fi штатного пульта.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "p34k фантом 3"
+  },
+  {
+    "name": "DJI Phantom 3 Advanced",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "p3a фантом 3"
+  },
+  {
+    "name": "DJI Phantom 3 Professional",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "p3p phantom 3 pro фантом 3"
+  },
+  {
+    "name": "DJI Phantom 4",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "p4 фантом 4"
+  },
+  {
+    "name": "DJI Phantom 4 Advanced",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "p4a фантом 4"
+  },
+  {
+    "name": "DJI Phantom 4 Pro",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "p4p phantom 4 professional фантом 4"
+  },
+  {
+    "name": "DJI Phantom 4 Pro V2.0",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "p4p v2 phantom 4 professional v2 фантом 4"
+  },
+  {
+    "name": "DJI Inspire 1",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA. Набор функций зависит от установленной камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "inspire1 инспайр"
+  },
+  {
+    "name": "DJI Inspire 1 Pro",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA. Набор функций зависит от установленной камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "inspire1pro инспайр"
+  },
+  {
+    "name": "DJI Inspire 1 RAW",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA. Набор функций зависит от установленной камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "inspire1raw инспайр"
+  },
+  {
+    "name": "DJI Inspire 2",
+    "sdk": "4",
+    "app": "DJI GO 4",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA. Набор функций зависит от установленной камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "inspire2 инспайр"
+  },
+  {
+    "name": "DJI Osmo",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Ручная камера. Данные полёта недоступны. Перед подключением проверьте вариант камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "X3 осмо"
+  },
+  {
+    "name": "DJI Osmo+",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Ручная камера. Данные полёта недоступны. Перед подключением проверьте вариант камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "Z3 осмо osmo plus"
+  },
+  {
+    "name": "DJI Osmo Pro",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Ручная камера. Данные полёта недоступны. Перед подключением проверьте вариант камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "X5 осмо"
+  },
+  {
+    "name": "DJI Osmo RAW",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Ручная камера. Данные полёта недоступны. Перед подключением проверьте вариант камеры.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "X5R осмо"
+  },
+  {
+    "name": "DJI Osmo Mobile",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Стабилизатор смартфона. Для съёмки нужна камера телефона. Возможности подвеса зависят от версии SDK.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "osmomobile осмо мобайл"
+  },
+  {
+    "name": "DJI Osmo Mobile 2",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Стабилизатор смартфона. Для съёмки нужна камера телефона. Возможности подвеса зависят от версии SDK.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "osmomobile2 осмо мобайл"
+  },
+  {
+    "name": "DJI Mavic 3E",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Pro Enterprise. Прошивка аппарата в таблице SDK 5.21.0 — 17.01.05.08.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m3e mavic 3e enterprise мавик"
+  },
+  {
+    "name": "DJI Mavic 3T",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Pro Enterprise. Прошивка аппарата в таблице SDK 5.21.0 — 17.01.05.08.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m3t mavic 3t enterprise thermal мавик"
+  },
+  {
+    "name": "DJI Mavic 3TA",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Pro Enterprise. Прошивка аппарата в таблице SDK 5.21.0 — 17.01.05.08.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m3ta mavic 3ta enterprise мавик"
+  },
+  {
+    "name": "DJI Mavic 3M",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Pro Enterprise. Прошивка аппарата в таблице SDK 5.21.0 — 17.01.05.08.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m3m mavic 3m multispectral мавик"
+  },
+  {
+    "name": "DJI Matrice 4E",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus 2. Прошивка аппарата в таблице SDK 5.21.0 — 19.01.00.07.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m4e матрис"
+  },
+  {
+    "name": "DJI Matrice 4T",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus 2. Прошивка аппарата в таблице SDK 5.21.0 — 19.01.00.07.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m4t матрис"
+  },
+  {
+    "name": "DJI Matrice 4D",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus 2. Прошивка аппарата в таблице SDK 5.21.0 — 19.01.00.07.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m4d матрис"
+  },
+  {
+    "name": "DJI Matrice 4TD",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus 2. Прошивка аппарата в таблице SDK 5.21.0 — 19.01.00.07.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m4td матрис"
+  },
+  {
+    "name": "DJI Matrice 5T",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus 3. Прошивка аппарата в таблице SDK 5.21.0 — 19.00.00.40.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m5t матрис"
+  },
+  {
+    "name": "DJI Matrice 30",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus. Прошивка аппарата в таблице SDK 5.21.0 — 17.03.00.13.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m30 матрис"
+  },
+  {
+    "name": "DJI Matrice 30T",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus. Прошивка аппарата в таблице SDK 5.21.0 — 17.03.00.13.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m30t матрис"
+  },
+  {
+    "name": "DJI Matrice 400",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus 2. Прошивка аппарата в таблице SDK 5.21.0 — 19.01.10.03.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m400 матрис"
+  },
+  {
+    "name": "DJI Matrice 350 RTK",
+    "sdk": "5",
+    "app": "DJI Pilot 2",
+    "note": "DJI RC Plus. Прошивка аппарата в таблице SDK 5.21.0 — 17.03.00.05.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m350 матрис"
+  },
+  {
+    "name": "DJI Matrice 300 RTK",
+    "sdk": "4+5",
+    "app": "DJI Pilot 2",
+    "note": "В SDK 5.21.0 с RC Plus указана прошивка 64.01.00.18, со Smart Controller Enterprise — 10.01.08.13. Для SDK 4 сверяйте совместимость отдельно.",
+    "url": "https://developer.dji.com/doc/mobile-sdk-tutorial/en/#supported-product-list-and-firmware-version",
+    "aliases": "m300 матрис"
+  },
+  {
+    "name": "DJI Phantom 4 RTK",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Перед подключением уточните, рассчитан ли пульт на работу со сторонним приложением через SDK.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "p4r p4rtk фантом 4"
+  },
+  {
+    "name": "DJI P4 Multispectral",
+    "sdk": "4",
+    "app": "—",
+    "note": "В Android API есть отдельная модель P_4_MULTISPECTRAL. Поддержка отдельных функций мультиспектральной камеры зависит от приложения.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "p4m phantom 4 multispectral фантом"
+  },
+  {
+    "name": "DJI Mavic 2 Enterprise",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Промышленная версия. В DJI Pilot для этой серии указана версия 2.5.1.15.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "m2e zoom мавик 2"
+  },
+  {
+    "name": "DJI Mavic 2 Enterprise Dual",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Промышленная версия. В DJI Pilot для этой серии указана версия 2.5.1.15.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "m2ed мавик 2"
+  },
+  {
+    "name": "DJI Mavic 2 Enterprise Advanced",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Промышленная версия. В DJI Pilot для этой серии указана версия 2.5.1.15.",
+    "url": "https://developer.dji.com/api-reference/android-api/BaseClasses/DJIBaseProduct.html#djimodelnamestring",
+    "aliases": "m2ea мавик 2"
+  },
+  {
+    "name": "DJI Matrice 200",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Для серии M200 V1 в DJI Pilot указана версия 2.5.1.15. Проверьте установленную камеру.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m200 матрис"
+  },
+  {
+    "name": "DJI Matrice 200 V2",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Для серии M200 V2 в DJI Pilot указана версия 2.5.1.15. Проверьте установленную камеру.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m200 v2 матрис"
+  },
+  {
+    "name": "DJI Matrice 210",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Для серии M200 V1 в DJI Pilot указана версия 2.5.1.15. Проверьте установленную камеру.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m210 матрис"
+  },
+  {
+    "name": "DJI Matrice 210 V2",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Для серии M200 V2 в DJI Pilot указана версия 2.5.1.15. Проверьте установленную камеру.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m210 v2 матрис"
+  },
+  {
+    "name": "DJI Matrice 210 RTK",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Для серии M200 V1 в DJI Pilot указана версия 2.5.1.15. Проверьте установленную камеру.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m210rtk матрис"
+  },
+  {
+    "name": "DJI Matrice 210 RTK V2",
+    "sdk": "4",
+    "app": "DJI Pilot",
+    "note": "Для серии M200 V2 в DJI Pilot указана версия 2.5.1.15. Проверьте установленную камеру.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m210rtk v2 матрис"
+  },
+  {
+    "name": "DJI Matrice 100",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA. Набор функций зависит от камеры и подвеса.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m100 матрис"
+  },
+  {
+    "name": "DJI Matrice 600",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA. Набор функций зависит от камеры и подвеса.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m600 матрис"
+  },
+  {
+    "name": "DJI Matrice 600 Pro",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Подключите Android к пульту кабелем USB с передачей данных. Пульт должен поддерживать AOA. Набор функций зависит от камеры и подвеса.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "m600 pro матрис"
+  },
+  {
+    "name": "DJI Lightbridge 2 + A2",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Комбинация с полётным контроллером A2. Поддержка отдельных компонентов ограничена.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "lb2 a2"
+  },
+  {
+    "name": "DJI Lightbridge 2 + A3",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Комбинация с полётным контроллером A3. Поддержка отдельных компонентов ограничена.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "lb2 a3"
+  },
+  {
+    "name": "DJI Lightbridge 2 + N3",
+    "sdk": "4",
+    "app": "DJI GO",
+    "note": "Комбинация с полётным контроллером N3. Поддержка отдельных компонентов ограничена.",
+    "url": "https://developer.dji.com/mobile-sdk/documentation/introduction/product_introduction.html",
+    "aliases": "lb2 n3"
+  },
+  {
+    "name": "DJI Phantom 3 SE",
+    "sdk": "—",
+    "app": "DJI GO",
+    "note": "DJI GO поддерживает версию SE. В проверенном перечне SDK есть Standard, 4K, Advanced и Professional.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-go-3",
+    "aliases": "p3se фантом 3 се"
+  },
+  {
+    "name": "DJI Mavic Pro Platinum",
+    "sdk": "—",
+    "app": "DJI GO 4",
+    "note": "В перечне DJI GO 4 указан Platinum. В Android API есть общее имя MAVIC_PRO, отдельная версия Platinum не указана.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-go-4",
+    "aliases": "mavicpro platinum мавик платинум"
+  },
+  {
+    "name": "DJI Mini 2 SE",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "В Android SDK 4 указаны Mini 2 и Mini SE. Совместимость с этой модификацией не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "mini2se мини"
+  },
+  {
+    "name": "DJI Mini 4K",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "В Android SDK 4 указаны Mini 2 и Mini SE. Совместимость с этой модификацией не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "mini4k мини"
+  },
+  {
+    "name": "DJI Mini 5 Pro",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "mini5pro мини"
+  },
+  {
+    "name": "DJI Air 3",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "air3 эйр"
+  },
+  {
+    "name": "DJI Air 3S",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "air3s эйр"
+  },
+  {
+    "name": "DJI Mavic 3",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "Потребительская серия. В таблице SDK 5 указаны промышленные Mavic 3E, 3T, 3TA и 3M.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "mavic3 мавик"
+  },
+  {
+    "name": "DJI Mavic 3 Classic",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "Потребительская серия. В таблице SDK 5 указаны промышленные Mavic 3E, 3T, 3TA и 3M.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "mavic3classic мавик"
+  },
+  {
+    "name": "DJI Mavic 3 Pro",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "Потребительская серия. В таблице SDK 5 указаны промышленные Mavic 3E, 3T, 3TA и 3M.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "mavic3pro мавик"
+  },
+  {
+    "name": "DJI Mavic 4 Pro",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "mavic4pro мавик"
+  },
+  {
+    "name": "DJI FPV",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "fpv фпв"
+  },
+  {
+    "name": "DJI Avata",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "avata авата"
+  },
+  {
+    "name": "DJI Avata 2",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "avata2 авата"
+  },
+  {
+    "name": "DJI Avata 360",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "avata360 авата"
+  },
+  {
+    "name": "DJI Neo",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "neo нео"
+  },
+  {
+    "name": "DJI Neo 2",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "neo2 нео"
+  },
+  {
+    "name": "DJI Flip",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "flip флип"
+  },
+  {
+    "name": "DJI Lito 1",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "lito1 лито"
+  },
+  {
+    "name": "DJI Lito X1",
+    "sdk": "—",
+    "app": "DJI Fly",
+    "note": "DJI указывает эту модель для штатного приложения. Отдельная поддержка в таблицах Android MSDK не подтверждена.",
+    "url": "https://www.dji.com/downloads/djiapp/dji-fly",
+    "aliases": "litox1 лито"
+  }
+]

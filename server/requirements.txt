@@ -1,0 +1,6 @@
+fastapi==0.141.1
+uvicorn==0.52.1
+websockets==16.0
+psycopg[binary]==3.2.12
+python-multipart==0.0.32
+rfc8785==0.1.4

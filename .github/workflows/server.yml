@@ -1,0 +1,55 @@
+name: SkyShelf Server
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  integration:
+    name: Docker Compose, PostgreSQL 17, HTTPS and recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Build and start the private deployment
+        run: |
+          python server/setup.py --host 127.0.0.1
+          docker compose ps
+          curl --fail --cacert SkyShelf-CA.crt https://127.0.0.1:8443/health
+      - name: Exercise two accounts via HTTPS and WebSocket
+        env:
+          SKY_TEST_URL: https://127.0.0.1:8443
+        run: |
+          python -m pip install 'httpx==0.28.1' 'websockets==16.0'
+          export SKY_BOOTSTRAP="$(sed -n 's/^SKY_BOOTSTRAP=//p' .env)"
+          echo "::add-mask::$SKY_BOOTSTRAP"
+          python server/tests/integration.py
+      - name: Back up and restore to a separate database
+        run: |
+          docker compose exec -T backup sh /backup.sh --once
+          copy=$(docker compose exec -T backup sh -c 'ls -t /backups/*.dump | head -1')
+          docker compose exec -T backup sh /restore.sh "$(basename "$copy")" | tee restore.txt
+          recovered=$(sed -n 's/^SKY_DB=//p' restore.txt)
+          test -n "$recovered"
+          sql() { docker compose exec -T db psql -U skyshelf -d "$recovered" -Atc "$1"; }
+          test "$(sql 'SELECT count(*) FROM files')" = 2
+          test "$(sql 'SELECT count(*) FROM flights')" = 1
+          test "$(sql 'SELECT count(*) FROM sessions')" = 0
+          test "$(sql 'SELECT count(*) FROM invitations')" = 0
+          test "$(sql "SELECT count(*) FROM files f WHERE f.sha256=(SELECT encode(sha256(string_agg(data,''::bytea ORDER BY seq)),'hex') FROM file_chunks WHERE file_id=f.id)")" = 2
+          sed -i "s/^SKY_DB=.*/SKY_DB=$recovered/" .env
+          cp SkyShelf-CA.crt first.crt
+          docker compose stop
+          python server/setup.py --offline
+          cmp first.crt SkyShelf-CA.crt
+          curl --fail --cacert first.crt https://127.0.0.1:8443/health
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail=40 app proxy backup
+      - if: always()
+        run: docker compose down

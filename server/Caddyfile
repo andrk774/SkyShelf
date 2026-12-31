@@ -1,0 +1,12 @@
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	default_sni {$SKY_HOST}
+}
+
+https://{$SKY_HOST}:8443 {
+	bind {$SKY_BIND:0.0.0.0}
+	tls internal
+	reverse_proxy {$SKY_UPSTREAM:app:8950}
+}

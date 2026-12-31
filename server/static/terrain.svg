@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 750" fill="none" stroke="#81bdb9" stroke-width="1">
+ <defs>
+  <path id="line" d="M-150 180C-80 150 30 300 130 200S80 40 230 100S330 119 355 48S510 17 535 104S700 192 751 117"/>
+ </defs>
+ <g transform="translate(-70 -160) rotate(29 350 350)">
+  <use href="#line"/><use href="#line" y="22"/><use href="#line" y="44"/><use href="#line" y="66"/>
+  <use href="#line" y="88"/><use href="#line" y="110"/><use href="#line" y="132"/><use href="#line" y="154"/>
+  <use href="#line" y="176"/><use href="#line" y="198"/><use href="#line" y="220"/>
+ </g>
+ <g transform="translate(798 981) rotate(190) scale(1.1)">
+  <use href="#line"/><use href="#line" y="22"/><use href="#line" y="44"/><use href="#line" y="66"/>
+  <use href="#line" y="88"/><use href="#line" y="110"/><use href="#line" y="132"/><use href="#line" y="154"/>
+  <use href="#line" y="176"/><use href="#line" y="198"/><use href="#line" y="220"/>
+ </g>
+</svg>

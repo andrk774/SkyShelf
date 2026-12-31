@@ -1,0 +1,54 @@
+plugins { id 'com.android.application' }
+
+def keyFor = { n -> providers.gradleProperty("DJI_KEY_" + n).orElse(providers.environmentVariable("DJI_KEY_" + n)).getOrElse('') }
+android {
+    namespace 'app.skyshelf'
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+    useLibrary 'org.apache.http.legacy'
+    defaultConfig {
+        applicationId "app.skyshelf"
+        minSdk 26
+        targetSdk 35
+        versionCode 2
+        versionName '1.1'
+    }
+    flavorDimensions += "link"
+    productFlavors {
+        offline { dimension "link" }
+        hub { dimension "link" }
+        msdk4 {
+            dimension "link"
+            applicationIdSuffix ".v4"
+            manifestPlaceholders = [DJI_KEY: keyFor(4)]
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        }
+        msdk5 {
+            dimension "link"
+            applicationIdSuffix ".v5"
+            manifestPlaceholders = [DJI_KEY: keyFor(5)]
+            ndk { abiFilters 'arm64-v8a' }
+        }
+    }
+    sourceSets { hub.java.srcDir 'src/offline/java' }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += ['**/*.so']
+            pickFirsts += ['**/libc++_shared.so']
+        }
+        resources.excludes += ['META-INF/rxjava.properties','META-INF/DEPENDENCIES','META-INF/INDEX.LIST']
+    }
+}
+dependencies {
+    msdk4Implementation 'androidx.appcompat:appcompat:1.6.1'
+    msdk4Implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    msdk4Implementation 'com.dji:dji-sdk:4.18'
+    msdk4CompileOnly 'com.dji:dji-sdk-provided:4.18'
+    msdk5Implementation 'com.dji:dji-sdk-v5-aircraft:5.21.0'
+    msdk5CompileOnly 'com.dji:dji-sdk-v5-aircraft-provided:5.21.0'
+}

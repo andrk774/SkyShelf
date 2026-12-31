@@ -1,0 +1,64 @@
+.sp-planner {
+  background:white;border:1px solid #dce6e4;border-radius:18px;padding:clamp(12px,2vw,24px);
+  min-width:0;container-type:inline-size;color:#102830
+}
+.sp-planner [hidden]{display:none!important}
+.sp-planner *{box-sizing:border-box;min-width:0}
+.sp-planner button{font-size:14px;min-height:42px}
+.sp-planner label{font-size:13px;font-weight:600}
+.sp-planner input,.sp-planner select{width:100%;font-weight:400;font-size:15px}
+.sp-planner p,.sp-under span{font-size:13px;color:#52686d;margin:8px 0}
+.sp-top,.sp-editor,.sp-save,.sp-row,.sp-under,.sp-toolbar,.sp-layer label:has(input[type=checkbox]){
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-direction:row
+}
+.sp-top,.sp-editor,.sp-save{align-items:flex-end}
+.sp-top label,.sp-save label{flex:1 1 210px}
+.sp-editor label{flex:1 1 125px}
+.sp-save,.sp-editor,.sp-row{margin:12px 0}
+.sp-planner label:has(input[type=checkbox]){display:flex;align-items:center;flex-direction:row;gap:8px}
+.sp-planner input[type=checkbox]{accent-color:#006958;width:19px;height:19px;min-height:19px;flex-shrink:0}
+.sp-planner .sp-primary{color:#fff;background:#006958}
+.sp-planner .sp-risk{color:#9a371f;background:#fff0eb}
+.sp-toolbar{margin:18px 0 8px;gap:8px 18px}
+.sp-toolbar strong{font-size:21px;letter-spacing:-.025em}
+.sp-toolbar>span{color:#52686d;font-size:14px}
+.sp-toolbar label{margin-left:auto;max-width:100%}
+.sp-toolbar label span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sp-toolbar label:after{content:"";display:inline-block;width:32px;border-top:3px dashed #d9771a;flex:none}
+.sp-stage{position:relative;background:#122f38;border-radius:14px;overflow:hidden}
+.sp-stage canvas{display:block;width:100%;height:clamp(270px,43vh,480px);touch-action:none;cursor:crosshair}
+.sp-stage canvas:focus-visible{outline-offset:-4px}
+.sp-stage output{
+  position:absolute;left:10px;bottom:10px;font:12px ui-monospace,monospace;
+  background:#0d2026da;color:#eaf1ef;border-radius:7px;padding:5px 8px;pointer-events:none
+}
+.sp-zoom{position:absolute;right:10px;top:10px;display:grid;gap:5px}
+.sp-zoom button{width:41px;height:41px;padding:0;border-radius:11px;color:#143b3c;background:#f1f8f6;font-size:21px}
+.sp-zoom svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+.sp-under{justify-content:space-between}
+.sp-under span{overflow-wrap:anywhere;flex:1}
+.sp-under button{padding:6px;background:none;color:#006958}
+.sp-layer{background:#f2f6f5;border-radius:12px;padding:13px 15px;margin:12px 0}
+.sp-layer summary{color:#006958;font-weight:650;cursor:pointer}
+.sp-bounds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.sp-planner [data-sp=notice]:not(:empty){padding:11px 14px;border-radius:11px;background:#fff1dc;color:#73461f;font-size:14px;overflow-wrap:anywhere}
+.sp-points{max-height:232px;overflow:auto;overscroll-behavior:contain}
+.sp-points>div{display:grid;grid-template-columns:1fr auto repeat(3,42px);align-items:center;gap:5px;padding:5px;border-bottom:1px solid #e5ecea}
+.sp-points .sp-current{background:#def7f0}
+.sp-points button{padding:5px;border-radius:8px;font-size:17px}
+.sp-points span{color:#52686d;font-size:13px;padding:0 7px}
+.sp-points button:first-child{font:13px ui-monospace,monospace;background:none;justify-content:start;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.sp-points button:last-child{color:#9a371f}
+@container(max-width:540px){
+  .sp-editor label{flex:1 0 42%}
+  .sp-top label,.sp-save label{flex-basis:100%}
+  .sp-bounds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sp-toolbar label{margin-left:0}
+  .sp-row button,.sp-save button,.sp-editor button,.sp-top button{flex-grow:1}
+}
+@container(max-width:425px){
+  .sp-points>div{grid-template-columns:1fr repeat(3,42px)}
+  .sp-points button:first-child{grid-column:1/-1}
+  .sp-layer{padding:12px}
+  .sp-stage output{font-size:11px}
+}
