@@ -28,12 +28,12 @@ abi.type=x86_64
 hw.cpu.arch=x86_64
 hw.cpu.ncore=2
 hw.ramSize=2048
-hw.lcd.width=1080
-hw.lcd.height=2340
-hw.lcd.density=420
+hw.lcd.width=720
+hw.lcd.height=1560
+hw.lcd.density=280
 hw.keyboard=yes
-hw.gpu.enabled=yes
-hw.gpu.mode=swiftshader
+hw.gpu.enabled=no
+hw.gpu.mode=off
 hw.camera.front=none
 hw.camera.back=none
 disk.dataPartition.size=2G
@@ -46,37 +46,44 @@ AVD
 export ANDROID_SERIAL=emulator-5554
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 adb start-server
-"$ANDROID_HOME/emulator/emulator" -avd sky-ci -port 5554 -no-window -no-audio \
-    -no-snapshot -no-boot-anim -gpu swiftshader -accel on -cores 2 -memory 2048 \
-    > "$RUNNER_TEMP/sky-emulator.log" 2>&1 &
-emulator_pid=$!
+ulimit -c 0
+screen="$RUNNER_TEMP/screen.xml"
+capture="$RUNNER_TEMP/skyshelf-$flavor.png"
+log="$RUNNER_TEMP/sky-emulator.log"
 cleanup() {
     if [[ "$?" -ne 0 ]]; then
         timeout 8 adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
-        tail -n 40 "$RUNNER_TEMP/sky-emulator.log"
-        timeout 10 adb logcat -d -s AndroidRuntime:E chromium:E | tail -n 50 || true
+        grep -E 'ERROR|WARNING|Boot completed' "$log" | tail -n 20 || true
+        timeout 10 adb logcat -d -s AndroidRuntime:E chromium:E | tail -n 30 || true
     fi
     timeout 10 adb emu kill || true
 }
 trap cleanup EXIT
+
+# Run rendering in the guest. Avoid the host Vulkan/color-buffer path on CI.
+"$ANDROID_HOME/emulator/emulator" -avd sky-ci -port 5554 -no-window -no-audio \
+    -no-snapshot -no-boot-anim -gpu off -feature -Vulkan -accel on -cores 2 -memory 2048 \
+    > "$log" 2>&1 &
+emulator_pid=$!
 for ((i=0; i<120; i++)); do
     kill -0 "$emulator_pid"
     if [[ "$(timeout 4 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" == 1 ]]; then break; fi
     sleep 2
 done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
-adb shell input keyevent 82
+adb shell wm dismiss-keyguard
 adb install -r -t "$apk"
 adb shell am start -W -n app.skyshelf/.MainActivity
-screen="$RUNNER_TEMP/screen.xml"
-for ((i=0; i<10; i++)); do
-    sleep 2
+sleep 6
+adb shell pidof app.skyshelf
+adb exec-out screencap -p > "$capture"
+test -s "$capture"
+for ((i=0; i<8; i++)); do
+    kill -0 "$emulator_pid"
     if timeout 15 adb shell uiautomator dump /sdcard/sky.xml >/dev/null &&
        adb exec-out cat /sdcard/sky.xml > "$screen" && grep -q 'Обзор' "$screen"; then break; fi
+    sleep 2
 done
-adb shell pidof app.skyshelf
-adb exec-out screencap -p > "$RUNNER_TEMP/skyshelf-$flavor.png"
-test -s "$RUNNER_TEMP/skyshelf-$flavor.png"
 grep -q 'package="app.skyshelf"' "$screen"
 grep -q 'Обзор' "$screen"
 grep -q 'Модели' "$screen"
@@ -86,4 +93,6 @@ elif grep -q 'Сервер' "$screen"; then
     echo 'Offline must not offer server access' >&2
     exit 1
 fi
+adb exec-out screencap -p > "$capture"
+test -s "$capture"
 echo "Android 15 ($flavor) · installed, launched, navigation verified"
