@@ -6,7 +6,7 @@ permissions:
 jobs:
   tests:
     name: Core and browser tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,5 +72,16 @@ jobs:
         with:
           name: SkyShelf-${{ matrix.flavor }}-debug
           path: app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install and launch on Android 15
+        if: matrix.flavor == 'Offline' || matrix.flavor == 'Hub'
+        timeout-minutes: 12
+        run: bash tests/android-emulator.sh "${{ matrix.flavor }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.flavor == 'Offline' || matrix.flavor == 'Hub'
+        with:
+          name: Android-15-${{ matrix.flavor }}
+          path: ${{ runner.temp }}/skyshelf-*.png
           if-no-files-found: error
           retention-days: 14
