@@ -96,3 +96,39 @@ fi
 adb exec-out screencap -p > "$capture"
 test -s "$capture"
 echo "Android 15 ($flavor) · installed, launched, navigation verified"
+
+# Exercise the real WebView accessibility tree rather than hard-coded coordinates.
+visit() {
+    local point
+    point=$(python3 - "$screen" "$1" <<'PY'
+from xml.etree import ElementTree as ET
+import re, sys
+for node in ET.parse(sys.argv[1]).iter("node"):
+    if sys.argv[2] in (node.get("text"), node.get("content-desc")):
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        print((x1+x2)//2, (y1+y2)//2)
+        break
+else:
+    raise SystemExit("Missing navigation control: "+sys.argv[2])
+PY
+)
+    read -r x y <<< "$point"
+    adb shell input tap "$x" "$y"
+    for ((j=0; j<5; ++j)); do
+        sleep 1
+        if timeout 15 adb shell uiautomator dump /sdcard/sky.xml >/dev/null &&
+           adb exec-out cat /sdcard/sky.xml > "$screen" && grep -Fq "$2" "$screen"; then
+            adb exec-out screencap -p > "$RUNNER_TEMP/skyshelf-$flavor-$3.png"
+            echo "Android 15 ($flavor) · opened $1"
+            return
+        fi
+    done
+    echo "Expected $2 after tapping $1" >&2
+    return 1
+}
+if [[ "$flavor" == hub ]]; then
+    visit 'Сервер' 'Адрес сервера' server
+else
+    visit 'Модели' 'Сравнить' models
+fi
+visit 'Обзор' 'DJI Phantom 3 Advanced' returned
