@@ -9,8 +9,8 @@ if [[ ! -w /dev/kvm ]]; then
     sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
 case "${DJI_FLAVOR:-}" in
-    '') api=35; tag=google_apis; pages=4096; gpu=off; enabled=no; ram=2048 ;;
-    Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384; gpu=swiftshader; enabled=yes; ram=4096 ;;
+    '') api=35; tag=google_apis; pages=4096; gpu=off; enabled=no; ram=2048; features=(-feature -Vulkan) ;;
+    Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=4096; features=() ;;
     *) exit 2 ;;
 esac
 image="system-images;android-$api;$tag;x86_64"
@@ -72,10 +72,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# API 35 supports guest rendering. API 36 ps16k falls back to lavapipe
-# with -gpu off, causing invalid color buffers on headless runners.
+# API 35 supports guest rendering. The API 36 ps16k image requires a host
+# renderer. Keep Vulkan enabled for Mesa software rendering on headless CI.
 "$ANDROID_HOME/emulator/emulator" -avd sky-ci -port 5554 -no-window -no-audio \
-    -no-snapshot -no-boot-anim -gpu "$gpu" -feature -Vulkan -accel on -cores 2 -memory "$ram" \
+    -no-snapshot -no-boot-anim -gpu "$gpu" "${features[@]}" -accel on -cores 2 -memory "$ram" \
     > "$log" 2>&1 &
 emulator_pid=$!
 for ((i=0; i<120; i++)); do
@@ -91,7 +91,7 @@ echo "Android API $api · PAGE_SIZE=$size · ABI $abis" | tee -a "$GITHUB_STEP_S
 [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == "$api" ]]
 if [[ $api == 36 ]]; then
     # Let the image finish package updates before starting the WebView renderer.
-    timeout 60 adb shell am wait-for-broadcast-idle
+    timeout 150 adb shell am wait-for-broadcast-idle
 fi
 adb shell wm dismiss-keyguard
 adb install -r -t "$apk"
