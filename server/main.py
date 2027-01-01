@@ -22,7 +22,7 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title='SkyShelf Server',version='1.1',lifespan=lifespan,
+app = FastAPI(title='SkyShelf Server',version='1.1.1',lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.api,prefix='/api')
 app.include_router(library.api,prefix='/api')
@@ -95,7 +95,7 @@ def drone():
 def health():
     with auth.db() as conn:
         conn.execute('SELECT 1 FROM accounts LIMIT 1')
-    return {'ok':True,'version':'1.1'}
+    return {'ok':True,'version':'1.1.1'}
 
 
 def state(token):

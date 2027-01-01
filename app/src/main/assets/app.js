@@ -46,7 +46,7 @@ function go(where) {
   window.scrollTo(0,0)
 }
 function info(){
-  $('version').innerHTML=`<b>SkyShelf 1.1 · ${link.family==='—'?(syncEnabled?'Hub':'Автономно'):'MSDK '+e(link.family)}</b>
+  $('version').innerHTML=`<b>SkyShelf 1.1.1 · ${link.family==='—'?(syncEnabled?'Hub':'Автономно'):'MSDK '+e(link.family)}</b>
   <p>${e(link.family==='—'&&syncEnabled?'Сервер подключается по вашему выбору':link.status)}. Каталог содержит ${models.length} записей и ${products.length} разделов архива.</p>
   <p>Для связи с Phantom 3 используйте сборку SDK 4.18. Для Mini 3 и Mini 4 Pro нужна сборка SDK 5.21.0. Каждой нужен ключ DJI своего пакета.</p>
   ${syncEnabled?btn('hub','Мой сервер','','action'):''}

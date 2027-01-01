@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
 case "$1" in Hub|Offline) flavor=${1,,} ;; *) exit 2 ;; esac
-apk="app/build/outputs/apk/$flavor/debug/app-$flavor-debug.apk"
+apk="${2:-app/build/outputs/apk/$flavor/debug/app-$flavor-debug.apk}"
 test -s "$apk"
 if [[ ! -w /dev/kvm ]]; then
     sudo setfacl -m "u:$(id -un):rw" /dev/kvm

@@ -1,9 +1,15 @@
-# SkyShelf 1.1
+# SkyShelf 1.1.1
 
 [![Сборки Android](https://github.com/andrk774/SkyShelf/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/andrk774/SkyShelf/actions/workflows/android.yml)
 [![Проверка сервера в Docker](https://github.com/andrk774/SkyShelf/actions/workflows/server.yml/badge.svg?branch=main)](https://github.com/andrk774/SkyShelf/actions/workflows/server.yml)
 
 Независимый помощник для владельцев техники DJI с интерфейсом на русском языке. Минимальная версия Android 8.0. Обновите системный Android WebView перед запуском.
+
+**Скачать подписанную версию 1.1.1**
+
+[Hub для Android](https://github.com/andrk774/SkyShelf/releases/download/v1.1.1/SkyShelf-1.1.1-hub.apk) · [Offline для Android](https://github.com/andrk774/SkyShelf/releases/download/v1.1.1/SkyShelf-1.1.1-offline.apk) · [Сервер ZIP](https://github.com/andrk774/SkyShelf/releases/download/v1.1.1/SkyShelf-Server-1.1.1.zip) · [SHA-256](https://github.com/andrk774/SkyShelf/releases/download/v1.1.1/SHA256SUMS)
+
+Скачайте один APK на телефон и откройте его. Если Android запросит разрешение на установку из выбранного источника, разрешите установку для этого источника и отключите разрешение после завершения. Прежние подписанные версии 1.0 и 1.1 используют тот же сертификат. Перед переходом с Debug сохраните журналы в CSV. Если подписи различаются, потребуется удалить Debug, установить Release и импортировать записи.
 
 [Запустить сервер](SERVER.md) · [Проверить совместимость](MODELS.md) · [Посмотреть маршрут](docs/plan.png) · [Разобрать полёт](docs/flight.png)
 
@@ -15,11 +21,15 @@
 
 Для полностью автономной работы выберите **Offline**. Hub и Offline используют один пакет. При установке APK с одинаковой подписью одна версия заменяет другую. Перед сменой экспортируйте важные записи. При смене аккаунта локальные записи остаются на телефоне. Проверяйте состав журнала перед отправкой на сервер.
 
-## Где взять тестовый APK
+<details>
+<summary>Сборки Debug для разработчиков</summary>
+
 
 Откройте [сборки Android](https://github.com/andrk774/SkyShelf/actions/workflows/android.yml), выберите успешный запуск для `main` и в разделе **Artifacts** скачайте **SkyShelf-Hub-debug** или **SkyShelf-Offline-debug**. Для скачивания нужен вход на GitHub. Распакуйте ZIP. Внутри находится установочный APK. Артефакты доступны 14 дней. Для отладки используется временная подпись. Сохраните журналы перед сменой версии, при несовпадении подписей Android потребует удалить ранее установленную копию.
 
 GitHub Actions отдельно проверяет Offline, Hub, MSDK 4 и MSDK 5 в режимах Debug и Release. Контрольные суммы APK доступны в отчёте каждой сборки. Приватных ключей для подписи Release и подключения к DJI в CI нет. Варианты с библиотеками DJI собираются для проверки и в артефакты не включаются.
+
+</details>
 
 ## С чего начать
 
@@ -82,6 +92,6 @@ node tests/panel.cjs
 
 Сценарий Playwright запускает интерфейс с имитацией Android и входящей телеметрии. Переменная CHROMIUM позволяет указать системный браузер. Workflow в .github/workflows/android.yml проверяет сборки без ключей и сохраняет Debug для Hub и Offline. В .github/workflows/server.yml настроены запуск сервера и проверка восстановления. Скрипт server/tests/integration.py рассчитан только на пустой тестовый экземпляр. Стендовые проверки для реальных устройств описаны в [V4.md](V4.md) и [V5.md](V5.md).
 
-[Результаты проверок и ограничения Android](CHECKS.md)
+[Результаты проверок и ограничения Android](CHECKS.md) · [Подготовка и проверка подписанного выпуска](RELEASE.md) · [Тесты опубликованных APK](https://github.com/andrk774/SkyShelf/actions/workflows/release.yml)
 
 Для локального поиска без Android запустите `python3 tools/guide.py`. Справочник сохранится в .work/SkyShelf-guide.html и откроется в обычном браузере.

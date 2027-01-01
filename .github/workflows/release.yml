@@ -1,0 +1,52 @@
+name: SkyShelf signed release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signed:
+    name: Verify published ${{ matrix.flavor }} on Android 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        flavor: [Hub, Offline]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - run: sdkmanager 'build-tools;35.0.0'
+      - name: Download the exact published assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'from tools.release import VERSION; print(VERSION)')
+          if [[ "$GITHUB_EVENT_NAME" == release || "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          gh release download "v$version" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/public"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Check certificate, version, permissions, assets, server archive and SHA-256
+        run: python3 tools/release.py verify "$RUNNER_TEMP/public"
+      - name: Install signed APK and verify navigation
+        env:
+          FLAVOR: ${{ matrix.flavor }}
+        timeout-minutes: 12
+        run: bash tests/android-emulator.sh "$FLAVOR" "$RUNNER_TEMP/public/SkyShelf-$VERSION-${FLAVOR,,}.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: SkyShelf-Release-${{ matrix.flavor }}-Android15
+          path: ${{ runner.temp }}/skyshelf-*.png
+          if-no-files-found: ignore
+          retention-days: 14
