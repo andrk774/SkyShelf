@@ -15,6 +15,11 @@ enum DjiStartup {
         return UNSUPPORTED;
     }
 
+    static File marker(File directory, String process) {
+        // MSDK 5 can start its CSDK services in two private processes.
+        return new File(directory, "dji-load-" + process + ".pending");
+    }
+
     boolean install(File marker, Runnable load) throws IOException {
         if (this == NO_KEY || this == UNSUPPORTED) return false;
         if (this == NATIVE) {

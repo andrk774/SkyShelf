@@ -42,8 +42,8 @@ public final class App extends Application implements Link.Listener {
         try {
             long page = Os.sysconf(OsConstants._SC_PAGESIZE);
             DjiStartup mode = DjiStartup.choose(readKey(), Build.VERSION.SDK_INT, page);
-            File marker = mode == DjiStartup.COMPAT
-                ? new File(getNoBackupFilesDir(), "dji-load.pending") : null;
+            File marker = mode == DjiStartup.COMPAT && Build.VERSION.SDK_INT >= 36
+                ? DjiStartup.marker(getNoBackupFilesDir(), Application.getProcessName()) : null;
             installed = mode.install(marker, () -> driver.install(this));
             state = switch (mode) {
                 case NO_KEY -> "Для этой сборки не задан ключ DJI";

@@ -20,10 +20,17 @@ public final class DjiStartupTest {
         check(NO_KEY, false, 35, 4096);
         check(NO_KEY, false, 36, 16384);
         check(NO_KEY, false, 35, 16384);
-        File marker = File.createTempFile("skyshelf-test", ".pending");
+        File dir = java.nio.file.Files.createTempDirectory("skyshelf-test").toFile();
+        File marker = DjiStartup.marker(dir, "app.skyshelf.v5");
+        if (!marker.createNewFile()) throw new AssertionError("marker already exists");
         Runnable unexpected = () -> { throw new AssertionError("unexpected SDK load"); };
         if (NO_KEY.install(marker, unexpected) || UNSUPPORTED.install(marker, unexpected))
             throw new AssertionError("SDK unavailable");
+        // A secondary service can start while the main process is still loading.
+        File service = DjiStartup.marker(dir, "app.skyshelf.v5:csdk_uav1_service");
+        if (!COMPAT.install(service, () -> {
+            if (!marker.exists() || !service.exists()) throw new AssertionError("process collision");
+        }) || !marker.exists() || service.exists()) throw new AssertionError("lost main marker");
         if (COMPAT.install(marker, unexpected) || marker.exists())
             throw new AssertionError("unclean startup must skip one launch");
         int[] calls = {0};
@@ -39,6 +46,7 @@ public final class DjiStartupTest {
         } catch (UnsatisfiedLinkError expected) {
             if (marker.exists()) throw new AssertionError("recoverable failure left a stale marker");
         }
+        java.nio.file.Files.delete(dir.toPath());
         System.out.println("OK · DJI startup, page sizes and missing keys");
     }
 }
