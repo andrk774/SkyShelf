@@ -1,0 +1,55 @@
+#research{overflow-wrap:anywhere}
+#research .rs-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;background:var(--d);border-radius:16px;gap:2px}
+#research .rs-tabs button{background:none;color:#d6ebe7;padding:9px 2px}
+#research .rs-tabs button[aria-pressed=true]{background:var(--green);color:var(--d)}
+#research article>h3:first-child{font-size:18px;margin-bottom:12px}
+#research label{display:block;font-size:13px;font-weight:550;color:var(--muted);min-width:0}
+#research label input:not([type=checkbox]),#research select{width:100%;display:block;color:var(--ink);background:#f3f7f6;border:1px solid var(--line);font-size:16px;font-weight:400;margin:5px 0 11px;padding:9px 10px}
+#research input[type=file]::file-selector-button{border:none;color:white;background:var(--teal);padding:9px;font:inherit;border-radius:9px}
+#research .rs-file{margin-top:10px}
+#research .rs-check{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:15px}
+#research .rs-pair,#research .rs-three,#research .rs-mosaics,#research .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#research .rs-three{grid-template-columns:repeat(auto-fit,minmax(98px,1fr))}
+#research .rs-mosaics{font-size:13px}
+#research .rs-grid{gap:2px;margin:6px 0}
+#research .rs-grid span{background:var(--soft);padding:5px 1px;border-radius:6px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+#research .rs-grid .rs-key{background:var(--teal);color:white}
+#research .rs-part{border-top:1px solid var(--line);padding:11px 0 7px}
+#research .rs-part p{margin:4px 0}
+#research .rs-item{display:flex;gap:6px;justify-content:space-between;align-items:center;padding:7px 0;font-size:14px;color:var(--muted)}
+#research .rs-item strong{color:var(--ink);text-align:right;font-weight:600;max-width:65%}
+#research summary{padding:11px 0;cursor:pointer;color:var(--teal);font-weight:650;min-height:44px}
+#research details+details{border-top:1px solid var(--line)}
+#research details[open]{padding-bottom:9px}
+#research button[data-rs]:not(.rs-tabs button){margin:3px 4px 3px 0}
+#research .rs-scroll{overflow:auto;margin:10px 0;max-height:52vh;max-width:100%;border:1px solid var(--line);border-radius:12px}
+#research table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;overflow-wrap:normal;font-variant-numeric:tabular-nums}
+#research .rs-scroll th,#research .rs-scroll td{padding:9px 8px;border-bottom:1px solid var(--line)}
+#research th{background:var(--soft);position:sticky;top:0}
+#research .rs-heat th:first-child{left:0}
+#research .rs-heat thead th{z-index:1}
+#research .rs-heat thead th:first-child{z-index:2}
+#research .rs-heat td{text-align:center}
+#research .rs-diff{background:#b2f2df;color:#005a48}
+#research .rs-warning{color:#914303}
+#research code,#research pre{display:block;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text;font-size:13px;padding:9px;background:#f0f5f4;border-radius:8px;max-height:280px;overflow:auto}
+#research .rs-plot{display:block;width:100%;max-height:230px;margin:10px auto;background:#f3f7f6;border-radius:16px;color:var(--ink)}
+#research .rs-bar{position:relative;height:19px;border-radius:8px;overflow:hidden;background:var(--soft)}
+#research .rs-bar span{position:absolute;top:0;height:100%;background:var(--teal)}
+#research .rs-bar .rs-t1{background:#7bdec0}
+#research .rs-bar .rs-t2{background:#385591}
+#research meter{accent-color:var(--teal);width:50%;height:18px}
+@media(min-width:610px){#research .rs-tabs{grid-template-columns:repeat(6,1fr)}#research .rs-mosaics{grid-template-columns:repeat(4,1fr)}}
+
+#research canvas{width:100%;display:block;margin:8px 0;border-radius:8px}
+#research input[type=range]{width:100%}
+#research output{display:block;color:var(--teal);font-weight:650;margin:6px 0}
+
+#rsPaper{display:none}
+@media print{
+  body.rs-print>:not(#rsPaper){display:none!important}
+  body.rs-print #rsPaper{display:block;color:black;background:white;padding:14pt}
+  #rsPaper section{break-inside:avoid;border-top:1px solid #bbb;padding:10pt 0}
+  #rsPaper p{white-space:pre-wrap;overflow-wrap:anywhere;color:black;font-size:11pt;line-height:1.4}
+}
+

@@ -13,8 +13,14 @@ case "${DJI_FLAVOR:-}" in
     Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=4096; features=() ;;
     *) exit 2 ;;
 esac
-image="system-images;android-$api;$tag;x86_64"
-sysdir="system-images/android-$api/$tag/x86_64"
+abi=x86_64
+if [[ "${SKY_ANDROID8:-}" == 1 ]]; then
+    [[ "$flavor" == offline && -z "${DJI_FLAVOR:-}" && -z "${SKY_PREVIOUS_APK:-}" ]]
+    api=26
+    abi=x86
+fi
+image="system-images;android-$api;$tag;$abi"
+sysdir="system-images/android-$api/$tag/$abi"
 sdkmanager "emulator" "platform-tools" "$image" > "$RUNNER_TEMP/sdk-install.log"
 # This API 35 system image may not ship the device catalogue used by avdmanager.
 # Define one isolated phone profile without changing default Android SDK settings.
@@ -30,8 +36,8 @@ AVD
 cat > "$avd/config.ini" <<AVD
 AvdId=sky-ci
 avd.ini.displayname=SkyShelf CI
-abi.type=x86_64
-hw.cpu.arch=x86_64
+abi.type=$abi
+hw.cpu.arch=$abi
 hw.cpu.ncore=2
 hw.ramSize=$ram
 hw.lcd.width=720
@@ -58,6 +64,11 @@ capture="$RUNNER_TEMP/skyshelf-$flavor.png"
 log="$RUNNER_TEMP/sky-emulator.log"
 cleanup() {
     if [[ "$?" -ne 0 ]]; then
+        local crash="$RUNNER_TEMP/sky-crashes.log"
+        local status=()
+        if ! kill -0 "$emulator_pid" 2>/dev/null; then status=(--exited); fi
+        timeout 10 adb logcat -b events -b crash -d -v epoch > "$crash" || true
+        python3 tools/incident.py "$crash" "${status[@]}" | tee -a "$GITHUB_STEP_SUMMARY" || true
         timeout 8 adb shell dumpsys activity activities | grep -m1 'ResumedActivity' || true
         timeout 8 adb shell dumpsys activity exit-info "${package:-app.skyshelf}" | head -25 || true
         timeout 10 adb logcat -b crash -d | tail -70 || true
@@ -86,6 +97,7 @@ done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
 size=$(adb shell getconf PAGE_SIZE | tr -d '\r')
 abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
+grep -E 'Pkg.Revision|SystemImage.Abi' "$ANDROID_HOME/$sysdir/source.properties" >> "$GITHUB_STEP_SUMMARY"
 echo "Android API $api · PAGE_SIZE=$size · ABI $abis" | tee -a "$GITHUB_STEP_SUMMARY"
 [[ "$size" == "$pages" ]]
 [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == "$api" ]]
@@ -93,8 +105,19 @@ if [[ $api == 36 ]]; then
     # Let the image finish package updates before starting the WebView renderer.
     timeout 150 adb shell am wait-for-broadcast-idle
 fi
-adb shell wm dismiss-keyguard
-adb install -r -t "$apk"
+if [[ "$api" == 26 ]]; then
+    adb shell dumpsys webviewupdate | grep -iE 'current webview|preferred webview|minimum webview' | head -6 >> "$GITHUB_STEP_SUMMARY" || true
+    echo 'Проверка исходного WebView Android 8. Для современного синтаксиса JavaScript может понадобиться обновление WebView.' >> "$GITHUB_STEP_SUMMARY"
+    adb shell input keyevent 82
+else
+    adb shell wm dismiss-keyguard
+fi
+if [[ -n "${SKY_PREVIOUS_APK:-}" ]]; then
+    bash tests/upgrade.sh "$SKY_PREVIOUS_APK" "$apk"
+    echo 'Проверен перенос журнала из 1.1.1 с одинаковой тестовой подписью.' >> "$GITHUB_STEP_SUMMARY"
+else
+    adb install -r -t "$apk"
+fi
 adb shell am start -W -n app.skyshelf/.MainActivity
 sleep 6
 adb shell pidof app.skyshelf

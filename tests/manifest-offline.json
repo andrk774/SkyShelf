@@ -1,0 +1,16 @@
+{
+  "bytes": {
+    "APK": 2194,
+    "DEX": 44044,
+    "META-INF": 100,
+    "assets": 198977,
+    "res": 389
+  },
+  "compat_sha256": {},
+  "dji": null,
+  "exported": [
+    "activity app.skyshelf.MainActivity"
+  ],
+  "libraries": [],
+  "permissions": []
+}

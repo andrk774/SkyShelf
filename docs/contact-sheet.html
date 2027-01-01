@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>SkyShelf · Просмотр фотографий</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#091623;color:#f2f6fc;font:15px/1.45 system-ui,sans-serif}
+main{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:1750px;margin:auto;padding:clamp(12px,2.4vw,32px);gap:12px}
+header,nav,footer,.line{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header,footer,.line{justify-content:space-between}
+b{font-size:13px;letter-spacing:.14em;color:#76e6cb}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,2vw,30px);letter-spacing:-.03em}
+button{font:inherit;font-weight:600;padding:10px 15px;min-height:44px;border-radius:10px;background:#193046;border:1px solid #38536d;color:#e8f4ff;cursor:pointer}
+button:hover{background:#244363}
+button.primary{background:#82e7cd;color:#102333;border-color:transparent}
+button.primary:hover{background:#a9f9e1}
+button:focus-visible,section:focus-visible{outline:3px solid #f5c070;outline-offset:3px}
+.line{color:#bdccdb;font-variant-numeric:tabular-nums}
+#issues,.bad{color:#ffd291}
+section{position:relative;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;flex:1;min-height:170px;border:1px solid #2a4054;border-radius:16px;background:#0d1d2d;scrollbar-color:#47647f #102338}
+#intro{height:100%;min-height:210px;display:grid;place-content:center;text-align:center;gap:14px;padding:20px}
+#intro h2{font-size:clamp(21px,3vw,32px);letter-spacing:-.03em}
+#intro p{max-width:480px;color:#bdd1e3}
+#intro svg{justify-self:center;width:74px;stroke:#75dec5;fill:none;stroke-width:2.6}
+#grid{position:relative}
+article{overflow:hidden;position:absolute;display:grid;grid-template-rows:1fr 46px;gap:0;background:#172c40;box-shadow:inset 0 0 0 1px #274158;border-radius:10px}
+.preview{background:#081520;overflow:hidden;display:grid;place-items:center;color:#aeccdb;font-size:13px;text-align:center}
+.preview.bad{padding:7px;color:#ffd291}
+canvas{display:block;width:100%;height:100%;object-fit:contain;min-height:0;min-width:0}
+.label{display:flex;align-items:center;gap:8px;min-width:0;padding:0 10px}
+.label small{color:#83dfcb;font-weight:700;flex:none}
+.label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+footer{color:#a9c0d4;font-size:13px}
+@media(max-width:650px){main{gap:9px}nav{gap:6px}button{font-size:13px;padding:9px}header{gap:4px}.line{font-size:13px;gap:4px}footer{gap:3px}#intro svg{width:54px}}
+</style>
+<main>
+<header><div><b>SKYSHELF　/　ФОТО</b><h1>Локальная фотолента</h1></div>
+<nav aria-label="Действия с подборкой">
+<button class="primary" id="select">Выбрать фото</button><button id="directory">Папка</button>
+<button id="pause" hidden>Остановить</button><button id="clear" hidden>Очистить</button>
+<input hidden id="files" type="file" multiple accept="image/png,image/jpeg,image/webp">
+<input hidden id="folder" type="file" multiple webkitdirectory>
+</nav></header>
+<div class="line"><span id="range" role="status">Файлы остаются на устройстве</span>
+<span id="issues"></span><button id="retry" hidden>Повторить</button></div>
+<section id="viewport" tabindex="0" aria-label="Фотографии. Пользуйтесь стрелками, Page Up и Page Down">
+<div id="intro">
+<svg aria-hidden="true" viewBox="0 0 80 66"><rect x="10" y="12" width="60" height="46" rx="8"/><path d="M19 6h42M10 46l16-14 13 9 13-14 18 17"/><circle cx="35" cy="24" r="4"/></svg>
+<h2 id="heading">Откройте фотографии с диска</h2>
+<p id="help">Выберите файлы или целую папку. Миниатюры появляются при прокрутке. Новая подборка заменит текущую.</p>
+</div>
+<div id="grid" role="list" hidden></div>
+</section>
+<footer><span>JPEG, PNG и WebP · до 64 МиБ и 60 Мп на файл</span><span>Без загрузки в сеть · исходники сохраняются</span></footer>
+</main>
+<script>
+'use strict'
+const byId=id=>document.getElementById(id)
+const viewport=byId('viewport'), grid=byId('grid')
+const live=new Map(), failures=new Set()
+const maxConcurrent=2, gap=12
+let files=[], paused=false, running=0, frame=0, savedTop=0, skipped=0
+
+function status(){
+  const indexes=[...live.keys()]
+  const ready=[...live.values()].filter(x=>x.state==='ready').length
+  byId('range').textContent=paused?'Пауза · '+files.length+' фото':
+    indexes.length?'Кадры '+(Math.min(...indexes)+1)+'–'+(Math.max(...indexes)+1)+' из '+files.length+' · Готово '+ready:
+    files.length?'Открываем подборку…':'Файлы остаются на устройстве'
+  byId('issues').textContent=[skipped?'Другие форматы · '+skipped:'',failures.size?'Ошибки · '+failures.size:''].filter(Boolean).join('   ')
+  byId('retry').hidden=!failures.size||paused
+}
+function release(card){
+  const canvas=card.node.querySelector('canvas')
+  if(canvas){canvas.width=0;canvas.height=0}
+  card.node.remove()
+  live.delete(card.index)
+}
+function dispose(){
+  for(const card of live.values())release(card)
+  cancelAnimationFrame(frame)
+  frame=0
+}
+function select(list){
+  dispose()
+  const source=Array.from(list)
+  files=source.filter(file=>/\.(?:jpe?g|png|webp)$/i.test(file.name))
+  skipped=source.length-files.length
+  savedTop=0;paused=false;failures.clear()
+  byId('select').textContent=files.length?'Заменить':'Выбрать фото'
+  byId('clear').hidden=!source.length
+  byId('pause').hidden=!files.length
+  byId('pause').textContent='Остановить'
+  byId('intro').hidden=!!files.length
+  byId('heading').textContent=skipped?'Нет поддерживаемых фотографий':'Откройте фотографии с диска'
+  grid.hidden=!files.length
+  grid.style.height='0px'
+  viewport.scrollTop=0
+  status()
+  schedule()
+}
+
+// Parse only a bounded prefix before decoding. Reject extreme images, missing
+// dimensions and mismatched signatures without allocating a full bitmap.
+async function sizeOf(file){
+  if(file.size>64*1024*1024)throw Error('Размер превышает 64 МиБ')
+  const bytes=new Uint8Array(await file.slice(0,262144).arrayBuffer())
+  const v=new DataView(bytes.buffer)
+  const tag=(i,n)=>String.fromCharCode(...bytes.subarray(i,i+n))
+  let w=0,h=0
+  if(bytes.length>=24 && bytes[0]===137 && tag(1,3)==='PNG' && tag(12,4)==='IHDR'){
+    w=v.getUint32(16);h=v.getUint32(20)
+  }else if(bytes.length>=30 && tag(0,4)==='RIFF' && tag(8,4)==='WEBP'){
+    switch(tag(12,4)){
+      case 'VP8 ':w=v.getUint16(26,true)&16383;h=v.getUint16(28,true)&16383;break
+      case 'VP8L':w=1+(v.getUint32(21,true)&16383);h=1+((v.getUint32(21,true)>>>14)&16383);break
+      case 'VP8X':
+        if(bytes[20]&2)throw Error('Анимированный WebP')
+        w=1+(v.getUint32(24,true)&16777215);h=1+(v.getUint32(27,true)&16777215);break
+    }
+  }else if(bytes[0]===255 && bytes[1]===216){
+    for(let i=2;i+9<bytes.length&&bytes[i]===255;){
+      while(bytes[i]===255)i++
+      const marker=bytes[i++]
+      if(marker===218||marker===217||i+7>bytes.length)break
+      const length=v.getUint16(i)
+      if(length<2)break
+      if(marker>=192&&marker<=195){h=v.getUint16(i+3);w=v.getUint16(i+5);break}
+      i+=length
+    }
+  }
+  if(!w||!h)throw Error('Формат или заголовок не распознан')
+  if(w*h>60000000||Math.max(w,h)>32768||Math.max(w/h,h/w)>32)throw Error('Слишком большое разрешение или вытянутый кадр')
+  return [w,h]
+}
+function current(card){
+  if(paused||live.get(card.index)!==card)return false
+  const rect=card.node.getBoundingClientRect(), area=viewport.getBoundingClientRect()
+  return rect.top<area.top+viewport.clientTop+viewport.clientHeight&&rect.bottom>area.top+viewport.clientTop
+}
+async function decode(card){
+  let bitmap
+  try{
+    const file=files[card.index]
+    const [w,h]=await sizeOf(file)
+    if(!current(card))return
+    const edge=Math.min(480,Math.max(w,h))
+    const options=w>=h?{resizeWidth:edge}:{resizeHeight:edge}
+    bitmap=await createImageBitmap(file,{...options,resizeQuality:'low',imageOrientation:'from-image'})
+    if(!current(card))return
+    const canvas=document.createElement('canvas')
+    const zoom=Math.min(1,480/Math.max(bitmap.width,bitmap.height))
+    canvas.width=Math.max(1,Math.round(bitmap.width*zoom))
+    canvas.height=Math.max(1,Math.round(bitmap.height*zoom))
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height)
+    card.preview.replaceChildren(canvas)
+    card.state='ready'
+  }catch(error){
+    if(!current(card))return
+    failures.add(card.index)
+    card.state='failed'
+    card.preview.classList.add('bad')
+    card.preview.textContent=error.constructor===Error?error.message:'Фотографию открыть не удалось'
+  }finally{
+    bitmap?.close()
+    if(card.state==='loading')card.state='waiting'
+    running--
+    status()
+    pump()
+  }
+}
+function pump(){
+  if(paused)return
+  for(const card of live.values()){
+    if(running>=maxConcurrent)break
+    if(card.state==='waiting'&&current(card)){
+      running++
+      card.state='loading'
+      decode(card)
+    }
+  }
+}
+function create(index){
+  const node=document.createElement('article'),preview=document.createElement('div')
+  node.setAttribute('role','listitem')
+  node.setAttribute('aria-posinset',index+1)
+  node.setAttribute('aria-setsize',files.length)
+  node.dataset.index=index
+  const label=document.createElement('div'),number=document.createElement('small'),text=document.createElement('span')
+  label.className='label'
+  text.textContent=files[index].name
+  text.title=files[index].webkitRelativePath||files[index].name
+  number.textContent=String(index+1)
+  label.append(number,text)
+  preview.className='preview'
+  preview.textContent='Загрузка…'
+  node.append(preview,label)
+  grid.append(node)
+  const card={index,node,preview,state:'waiting'}
+  live.set(index,card)
+  return card
+}
+function render(){
+  frame=0
+  if(paused||!files.length)return
+  const width=viewport.clientWidth,columns=Math.max(1,Math.floor((width-gap)/193))
+  const cardW=Math.floor((width-gap)/columns)-gap
+  const cardH=Math.round(cardW*.64)+46,step=cardH+gap
+  grid.style.height=(Math.ceil(files.length/columns)*step+gap)+'px'
+  if(savedTop){viewport.scrollTop=savedTop;savedTop=0}
+  const top=viewport.scrollTop,bottom=top+viewport.clientHeight
+  const start=Math.max(0,Math.floor(top/step)*columns)
+  const end=Math.min(files.length,Math.max(start,Math.ceil((bottom-gap)/step)*columns))
+  for(const card of live.values())if(card.index<start||card.index>=end)release(card)
+  for(let i=start;i<end;i++){
+    const {node}=live.get(i)||create(i)
+    Object.assign(node.style,{width:cardW+'px',height:cardH+'px',
+      left:(gap+(i%columns)*(cardW+gap))+'px',top:(gap+Math.floor(i/columns)*step)+'px'})
+  }
+  status()
+  pump()
+}
+function schedule(){if(!frame)frame=requestAnimationFrame(render)}
+for(const [button,input] of [['select','files'],['directory','folder']]){
+  byId(button).onclick=()=>byId(input).click()
+  byId(input).onchange=e=>{
+    if(e.target.files.length)select(e.target.files)
+    e.target.value=''
+  }
+}
+byId('directory').hidden=!('webkitdirectory' in byId('folder'))
+byId('clear').onclick=()=>select([])
+byId('pause').onclick=()=>{
+  paused=!paused
+  if(paused){savedTop=viewport.scrollTop;dispose()}
+  byId('pause').textContent=paused?'Продолжить':'Остановить'
+  grid.hidden=paused
+  byId('intro').hidden=!paused
+  byId('heading').textContent='Просмотр остановлен'
+  status();schedule()
+}
+byId('retry').onclick=()=>{
+  for(const card of live.values())if(card.state==='failed')release(card)
+  failures.clear();schedule()
+}
+viewport.addEventListener('scroll',schedule,{passive:true})
+new ResizeObserver(schedule).observe(viewport)
+window.addEventListener('pagehide',()=>select([]))
+</script>
+</html>

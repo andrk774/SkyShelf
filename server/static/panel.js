@@ -32,9 +32,18 @@ const pages={
   firmware:'Прошивки',sessions:'Устройства',users:'Пользователи'
 }
 const emptyData=()=>({flights:[],files:[],routes:[],sessions:[],users:[]})
+let fileRevision=null
 let data=emptyData(), query='', page='overview', account, token, socket, planner, upload, previewUrl
 let syncing=false, registering=false, retryTimer, noticeTimer, generation=0, dialogVersion=0
-const versions={}
+const versions={}, refreshTimers=new Map()
+function scheduleRefresh(resource){
+  const session=generation
+  clearTimeout(refreshTimers.get(resource))
+  refreshTimers.set(resource,setTimeout(()=>{
+    refreshTimers.delete(resource)
+    if(session===generation&&account)refresh(resource).catch(fail)
+  },140))
+}
 const storage='skyshelf.server.session'
 function recall(){try{return sessionStorage.getItem(storage)}catch{return null}}
 function remember(value){try{if(value)sessionStorage.setItem(storage,value);else sessionStorage.removeItem(storage)}catch{}}
@@ -66,7 +75,7 @@ function expired() {
   disconnect()
   alertText('authError','Сеанс завершён. Войдите снова.')
 }
-async function api(path,method='GET',body,publicAccess=false,binary=false) {
+async function api(path,method='GET',body,publicAccess=false,binary=false,proof=null) {
   const session=generation
   const headers={}
   if(!publicAccess) {
@@ -74,6 +83,7 @@ async function api(path,method='GET',body,publicAccess=false,binary=false) {
     headers.Authorization='Bearer '+token
   }
   if(body!==undefined)headers['Content-Type']='application/json'
+  if(proof)headers['X-Sky-Confirmation']=proof
   const controller=new AbortController()
   const limit=setTimeout(()=>controller.abort(),binary?1800000:45000)
   try {
@@ -83,6 +93,17 @@ async function api(path,method='GET',body,publicAccess=false,binary=false) {
     })
     if(session!==generation)throw abort()
     if(!publicAccess&&response.status===401){expired();throw abort()}
+    if(!publicAccess&&response.status===428&&!proof){
+      clearTimeout(limit)
+      const details=await response.json()
+      const dialog=dialogVersion
+      if(!window.skyPasskeys?.available()||!details?.detail?.confirmation)
+        throw Error('Для этого действия нужен браузер с поддержкой ключей доступа.')
+      if(session!==generation)throw abort()
+      const assertion=await window.skyPasskeys.confirm(details.detail.confirmation)
+      if(session!==generation||dialog!==dialogVersion)throw abort()
+      return api(path,method,body,false,binary,assertion)
+    }
     if(!response.ok)throw Error(errorMessage(response.status,await response.json().catch(()=>null)))
     const result=binary?await response.blob():response.status===204?null:await response.json()
     if(session!==generation)throw abort()
@@ -96,6 +117,7 @@ async function api(path,method='GET',body,publicAccess=false,binary=false) {
 }
 function authMode(create) {
   registering=create
+  window.skyPasskeys?.visible()
   el('signIn').setAttribute('aria-pressed',String(!create))
   el('signUp').setAttribute('aria-pressed',String(create))
   el('accessTitle').textContent=create?'Создать аккаунт':'Вход в SkyShelf'
@@ -133,11 +155,13 @@ function drawer(open) {
 function disconnect() {
   generation++
   clearTimeout(retryTimer)
+  refreshTimers.forEach(timer=>clearTimeout(timer));refreshTimers.clear()
   if(socket){socket.onclose=null;socket.close();socket=null}
   remember(null)
   token=null
   account=null
   data=emptyData()
+  fileRevision=null
   closeModal()
   planner?.destroy()
   planner=null
@@ -156,6 +180,7 @@ function enter(secret,user) {
   token=secret
   remember(secret)
   account=user
+  resetIdle()
   el('myName').textContent=user.username
   el('avatar').textContent=user.username[0].toUpperCase()
   el('myRole').textContent=user.admin?'Администратор':'Пользователь'
@@ -203,12 +228,43 @@ function live() {
       el('linkText').textContent='Синхронизация'
       reloadAll().catch(fail)
     }
+    if(evt.type==='changed'&&evt.resource==='sessions')notice('Вход с нового устройства. Проверьте активные сеансы.')
     if(evt.type==='changed'&&Object.hasOwn(data,evt.resource)&&
-       (evt.resource!=='users'||account.admin))refresh(evt.resource).catch(fail)
+       (evt.resource!=='users'||account.admin))scheduleRefresh(evt.resource)
   }
 }
 async function refresh(resource) {
   const id=versions[resource]=(versions[resource]||0)+1
+  if(resource==='files'){
+    const seen=new Set(), session=generation, items=[]
+    const display=()=>{if(['overview','media','firmware'].includes(page))render()}
+    if(fileRevision!==null){
+      const delta=await api('files/changes?since='+fileRevision)
+      if(session!==generation||versions[resource]!==id)return
+      if(!delta.reset&&Array.isArray(delta.items)&&Array.isArray(delta.removed)){
+        const changed=new Set([...delta.items,...delta.removed].map(f=>f.id))
+        data.files=delta.items.concat(data.files.filter(f=>!changed.has(f.id)))
+        fileRevision=delta.revision
+        display()
+        return
+      }
+    }
+    fileRevision=null
+    let cursor='',base
+    do {
+      const part=await api('files?limit=80'+(cursor?'&after='+encodeURIComponent(cursor):''))
+      if(session!==generation||versions[resource]!==id)return
+      if(!cursor)base=part.revision
+      items.push(...(Array.isArray(part)?part:part.items))
+      cursor=part.after
+      if(cursor&&seen.has(cursor))throw Error('Сервер повторил страницу архива.')
+      seen.add(cursor)
+      data.files=items
+      display()
+    }while(cursor)
+    if(Number.isSafeInteger(base))fileRevision=base
+    return
+  }
   const result=await api(resource)
   if(versions[resource]!==id)return
   data[resource]=result
@@ -288,7 +344,7 @@ function historyTable(list,recent=false) {
   return `<div class="history">
     <div class="line"><h2>${recent?'Последние полёты':'Записи · '+list.length}</h2>${recent?link('flights','Все записи'):''}</div>
     ${list.map(f=>`<button type="button" class="flight" data-do="flight" data-id="${esc(f.id)}">
-      <span class="flightName"><span class="badgeIcon">${icon('flights')}</span><span><b title="${esc(f.name)}">${esc(f.name)}</b><small>${date(f.started_ms)}</small></span></span>
+      <span class="flightName"><span class="badgeIcon">${icon('flights')}</span><span><b title="${esc(f.name)}">${esc(f.name)}</b><small>${f.project?esc(f.project)+' · ':''}${date(f.started_ms)}</small></span></span>
       <span class="timeSpan"><small>Время</small>${elapsed(f.duration_s)}</span>
       <span><small>Дистанция</small>${meters(f.distance_m)}</span>
       <span class="bat"><small>Заряд</small>${charge(f)}</span>
@@ -330,7 +386,7 @@ function archive(list) {
         <div><h3 title="${esc(f.name)}">${esc(f.name)}</h3><small>${bytes(f.size)} · ${date(f.created_at)}</small></div>
       </div>
       ${firmware?`<div><small>SHA-256</small><code>${esc(f.sha256)}</code></div>`:''}
-      <div class="controls">${!firmware?action('preview','Открыть','',f.id):''}
+      <div class="controls">${f.has_poster?action('thumb','Превью','',f.id):''}${!firmware?action('preview','Открыть','',f.id):''}
         ${action('download','Скачать','download',f.id)}
         ${action('removeFile','Удалить файл','remove',f.id,'danger round')}</div>
     </article>`
@@ -340,14 +396,14 @@ function results() {
   const logs=page==='flights'
   const source=logs?flightList():data.files.filter(f=>f.kind===page)
   const term=query.trim().toLocaleLowerCase('ru')
-  const list=source.filter(v=>[v.name,v.sha256,date(v.started_ms??v.created_at)].join(' ').toLocaleLowerCase('ru').includes(term))
+  const list=source.filter(v=>[v.name,v.project,v.sha256,date(v.started_ms??v.created_at)].join(' ').toLocaleLowerCase('ru').includes(term))
   el('found').textContent=`Показано ${list.length} из ${source.length}`
   el('items').innerHTML=term&&!list.length?
     empty('search','Нет совпадений','Уточните запрос или очистите поиск.',action('clear','Сбросить поиск')):
     logs?historyTable(list):archive(list)
 }
 function panelList() {
-  const heading=page==='firmware'?'Название или SHA-256':'Название или дата'
+  const heading=page==='firmware'?'Название или SHA-256':'Название, проект или дата'
   if(el('filter')?.dataset.list===page){results();return}
   el('view').innerHTML=`
     ${page==='flights'?totals():''}
@@ -360,19 +416,22 @@ function panelList() {
 }
 function users() {
   return `<div class="surface"><h2>Доступ к серверу</h2>
+    <div class="toolbar">${action('invites','Активные приглашения')}${action('accessLog','История прав')}</div>
     <p class="spaced">Каждый пользователь видит свои полёты, файлы и маршруты. Для нового аккаунта создайте одноразовое приглашение.</p>
     <div class="members">${data.users.map(u=>`<div class="member">
       <div><b>${esc(u.username)}</b><small>${u.admin?'Администратор':'Пользователь'}</small></div>
       <div class="toolbar"><span class="stamp ${u.active?'':'stop'}">${u.active?'Есть доступ':'Заблокирован'}</span>
+      ${u.storage_group?action('quota','Квота · '+({guest:'Гость',standard:'Обычная',archive:'Архивист'})[u.storage_group],'',u.id):''}
       ${!u.admin&&u.id!==account.id?action('block',u.active?'Заблокировать':'Разблокировать','',u.id,u.active?'danger':''):''}</div>
       </div>`).join('')}</div></div>`
 }
 function sessions() {
   return `<div class="surface"><div class="line"><h2>Активные сеансы</h2>${action('logout','Выйти','logout')}</div>
-    <p>Завершите неизвестные сеансы. Для повторного входа потребуется пароль.</p>
+    <div class="toolbar">${action('reports','Доступные отчёты')}${action('handoffs','Передача проекта')}${action('personal','Мои данные')}${window.skyPasskeys?.available()?action('passkeys','Ключи доступа'):''}${action('keys','Клавиши')}${action('idle','Блокировка')}${account.admin?action('operations','Диагностика сервера'):''}</div>
+    <p>Завершите неизвестные сеансы. Для повторного входа потребуется подтверждение личности.</p>
     <div class="members">${data.sessions.map(s=>`<div class="member">
-      <div><b>${esc(s.device)}</b><small>Вход ${date(s.created_at)} · до ${date(s.expires_at)}</small></div>
-      ${s.current?'<span class="stamp">Этот браузер</span>':action('revoke','Завершить','',s.id,'danger')}
+      <div><b>${esc(s.device)}</b><small>${s.new_device?'Новое имя устройства · ':''}Вход ${date(s.created_at)} · до ${date(s.expires_at)}</small></div>
+      <div class="toolbar">${action('device','Название','',s.id)}${s.current?'<span class="stamp">Этот браузер</span>':action('revoke','Завершить','',s.id,'danger')}</div>
       </div>`).join('')}</div></div>`
 }
 function render() {
@@ -380,7 +439,9 @@ function render() {
   if(page==='routes')return
   el('view').innerHTML=({overview,users,sessions})[page]()
 }
+let reportTimer
 function closeModal() {
+  clearTimeout(reportTimer)
   dialogVersion++
   if(upload){upload.abort();upload=null}
   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}
@@ -488,6 +549,7 @@ async function flight(id) {
   el('modalBody').innerHTML=`<small>${date(f.started_ms)} · точек ${format(f.points)}</small>
     ${cards([['Длительность',elapsed(f.duration_s)],['Путь',meters(f.distance_m)],['Высота макс.',format(f.max_altitude_m,' м')],['Скорость макс.',format(f.max_speed_ms,' м/с')]])}
     ${batteryPlot(f)}
+    <div class="toolbar">${action('share','Доступ к отчёту','',f.id)}${f.revision?action('rename','Изменить сведения','',f.id):''}</div>
     ${gps?'':'<small>Нет координат GPS. Сохранить можно только CSV.</small>'}
     <div class="line"><div class="toolbar">${gps?action('map','Карта','location','','primary'):''}
       ${action('csv','CSV','download')}${gps?action('gpx','GPX','download'):''}</div>
@@ -526,25 +588,50 @@ function importCSV() {
 }
 
 
+async function createFrame(file){
+  if(!file||!file.type.match(/^(image|video)\//))return null
+  const video=file.type.startsWith('video/'),node=document.createElement(video?'video':'img')
+  const url=URL.createObjectURL(file)
+  let timer
+  try{
+    await new Promise((resolve,reject)=>{
+      timer=setTimeout(reject,10000)
+      node.onerror=reject
+      if(video){node.muted=true;node.preload='auto';node.onloadeddata=resolve}
+      else node.onload=resolve
+      node.src=url
+    })
+    const w=video?node.videoWidth:node.naturalWidth,h=video?node.videoHeight:node.naturalHeight
+    if(!w||!h)return null
+    const scale=Math.min(1,384/Math.max(w,h)), canvas=document.createElement('canvas')
+    canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale))
+    canvas.getContext('2d').drawImage(node,0,0,canvas.width,canvas.height)
+    const jpeg=canvas.toDataURL('image/jpeg',.65).split(',')[1]
+    return jpeg&&jpeg.length*.75<Math.min(file.size,65536)?jpeg:null
+  }catch{return null}
+  finally{clearTimeout(timer);node.removeAttribute('src');if(video)node.load();URL.revokeObjectURL(url)}
+}
 function addFile() {
   const kind=page
   const accept=kind==='firmware'?'.bin,.zip':'.jpg,.jpeg,.png,.webp,.heic,.mp4,.mov,.m4v,.webm'
   modal(kind==='firmware'?'Добавить прошивку':'Загрузить медиа',`<form>
     <label>Файл<input required type="file" id="uploadFile" accept="${accept}"></label>
     <small>${accept.replaceAll('.','').replaceAll(',',', ').toUpperCase()} · обычный лимит 512 МБ</small>
+    ${kind==='media'?'<label><input type="checkbox" id="makePoster"> Сохранить на сервере маленькое превью фото или первого кадра видео</label>':''}
     <progress id="uploadProgress" max="100" aria-label="Загрузка" hidden></progress>
     <small id="uploadState" role="status"></small>
     <div class="rowEnd">${action('close','Отмена')}<button type="submit" class="primary">Загрузить</button></div>
   </form>`)
   formAction(async()=>{
     const form=new FormData()
-    form.append('file',el('uploadFile').files[0])
+    const source=el('uploadFile').files[0],makePoster=el('makePoster')?.checked
+    form.append('file',source)
     const progress=el('uploadProgress'),state=el('uploadState')
     progress.hidden=false
     progress.value=0
     state.textContent='Передача файла…'
     const session=generation
-    await new Promise((resolve,reject)=>{
+    const saved=await new Promise((resolve,reject)=>{
       const req=upload=new XMLHttpRequest()
       req.open('POST','/api/files?kind='+kind)
       req.responseType='json'
@@ -558,14 +645,24 @@ function addFile() {
       req.onload=()=>{
         if(session!==generation)return reject(abort())
         if(req.status===401){expired();reject(abort())}
-        else if(req.status>=200&&req.status<300)resolve()
+        else if(req.status>=200&&req.status<300)resolve(req.response)
         else reject(Error(errorMessage(req.status,req.response)))
       }
       req.onloadend=()=>{state.textContent='';progress.hidden=true;if(upload===req)upload=null}
       req.send(form)
     })
+    let message='Файл доступен в архиве'
+    if(makePoster&&saved?.id){
+      const jpeg=await createFrame(source)
+      if(session!==generation)throw abort()
+      if(jpeg){
+        try{await api('files/'+encodeURIComponent(saved.id)+'/poster','POST',{jpeg})}
+        catch{message='Файл сохранён. Сервер не принял превью.'}
+      }else message='Файл сохранён. Не получилось создать превью меньше оригинала.'
+    }
+    if(session!==generation)throw abort()
     await refresh('files')
-    notice('Файл доступен в архиве')
+    notice(message)
   })
 }
 function fileById(id) {
@@ -600,6 +697,10 @@ async function invite() {
   el('modalBody').innerHTML=`<label>Код регистрации<input id="inviteCode" readonly></label>
     <small>Действует до ${date(result.expires_at)}. Передайте код одному человеку по защищённому каналу. После закрытия окна код исчезнет.</small>
     <button type="button" id="copyInvite" class="primary">Скопировать код</button>`
+  if(result.invite_id){
+    el('modalBody').insertAdjacentHTML('beforeend','<form><label>Подпись к приглашению<input id="inviteLabel" required maxlength="100"></label><button type="submit">Сохранить и закрыть</button></form>')
+    formAction(()=>api('invites/'+encodeURIComponent(result.invite_id),'PATCH',{label:el('inviteLabel').value}))
+  }
   el('inviteCode').value=result.invite
   el('copyInvite').onclick=async()=>{
     el('inviteCode').select()
@@ -611,7 +712,187 @@ async function invite() {
     }
   }
 }
+function reportPreview(f) {
+  return `<div class="surface"><b>${esc(f.name)}</b><p>${elapsed(f.duration_s)} · ${meters(f.distance_m)}</p></div>`
+}
+let idleTimer
+function resetIdle(){
+  clearTimeout(idleTimer)
+  if(!account||sessionStorage.getItem('skyIdle')!=='on')return
+  idleTimer=setTimeout(()=>{
+    if(!account)return
+    const old=token
+    disconnect()
+    alertText('authError','Сеанс закрыт после 10 минут бездействия.')
+    fetch('/api/logout',{method:'POST',headers:{Authorization:'Bearer '+old},redirect:'error',credentials:'omit'}).catch(()=>{})
+  },600000)
+}
+for(const event of ['keydown','pointerdown','wheel'])document.addEventListener(event,resetIdle,{passive:true})
 const handlers={
+  handoffs:async()=>{
+    const offers=await api('handoffs')
+    modal('Передача проекта',`<p>На принятие даётся 24 часа. После подтверждения полёты с координатами и общими заметками перейдут к получателю. Прежний владелец потеряет доступ на сервере. Старые разрешения на просмотр закроются. Копии на устройствах останутся.</p>
+      ${offers.map(item=>`<div class="member"><div><b>${esc(item.project)}</b><small>${esc(item.sender)} → ${esc(item.recipient)} · ${item.count} записей · до ${date(item.expires_at)}</small></div>
+        <div class="toolbar">${item.incoming?action('acceptProject','Принять','',item.id):''}${action('cancelProject',item.incoming?'Отклонить':'Отозвать','',item.id)}</div></div>`).join('')}
+      ${data.flights.length?`<form>
+        <h3>Новая передача</h3>
+        <label>Название проекта<input id="handoffName" maxlength="100" required></label>
+        <label>Логин получателя<input id="handoffTo" maxlength="40" required></label>
+        <p>Отметьте от 1 до 50 полётов</p>
+        ${flightList().map(f=>`<label><input type="checkbox" name="offerFlight" value="${esc(f.id)}"> ${esc(f.name)} · ${date(f.started_ms)}</label>`).join('')}
+        <label>Ваш пароль<input type="password" id="handoffPass" autocomplete="current-password" required></label>
+        <button type="submit">Предложить передачу</button></form>`:'<p>Собственных записей для передачи нет.</p>'}`)
+    if(data.flights.length)formAction(async()=>{
+      const flights=[...el('modalBody').querySelectorAll('[name=offerFlight]:checked')].map(n=>n.value)
+      if(!flights.length||flights.length>50)throw Error('Выберите от 1 до 50 полётов.')
+      const password=el('handoffPass').value
+      el('handoffPass').value=''
+      await api('handoffs','POST',{project:el('handoffName').value,recipient:el('handoffTo').value,flights,password})
+      notice('Предложение отправлено. Передача ждёт подтверждения.')
+    })
+  },
+  cancelProject:id=>confirmAction('Отменить передачу?', 'Все полёты останутся у владельца.', 'Подтвердить',
+    ()=>api('handoffs/'+encodeURIComponent(id),'DELETE')),
+  acceptProject:id=>{
+    modal('Принять полёты в свой профиль?',`<form><p>После передачи бывший владелец потеряет доступ к серверным записям. Совпадающие записи заблокируют перенос.</p>
+      <label>Ваш пароль<input type="password" id="receivePass" autocomplete="current-password" required></label>
+      <button type="submit">Принять проект</button></form>`)
+    formAction(async()=>{
+      const password=el('receivePass').value
+      el('receivePass').value=''
+      await api('handoffs/'+encodeURIComponent(id)+'/accept','POST',{password})
+      await refresh('flights')
+    })
+  },
+  passkeys:()=>window.skyPasskeys?.manage(),
+  personal:async()=>{
+    const info=await api('personal')
+    modal('Мои данные',`<p>Выгрузка включает ваши полёты с координатами, планы, список собственных файлов и сеансов. Оригиналы медиа скачиваются отдельно. Храните выгрузку в закрытом месте.</p>
+       <label>Подтвердите пароль для выгрузки<input type="password" autocomplete="current-password" id="exportPassword"></label><button id="privateExport">Выгрузить JSON</button>
+       <p>Записи в ранее созданных копиях остаются до их ротации. Базовый срок · ${esc(info.retention_days)} дн., недельных копий · ${esc(info.weekly)}, месячных · ${esc(info.monthly)}. Последняя исправная копия сохраняется. Зеркала и ручные копии хранятся по правилам владельца хранилища.</p>
+       ${account.admin?'<p>Администратор не может удалить свой аккаунт этим способом.</p>':
+         info.delete_at?`<p>Удаление запланировано на ${date(info.delete_at)}.</p><form><button type="submit">Отменить удаление</button></form>`:
+         `<details><summary>Запланировать удаление аккаунта</summary>
+         <p>В течение семи дней запрос можно отменить здесь. После этого будут удалены аккаунт, все полёты и файлы на сервере. Копии на телефонах останутся.</p>
+         <form><label>Логин<input id="confirmLogin" required autocomplete="off"></label>
+         <label>Текущий пароль<input type="password" required autocomplete="current-password" id="confirmPass"></label>
+         <button type="submit" class="danger">Удалить через 7 дней</button></form></details>`}`)
+    const activeDialog=dialogVersion
+    el('privateExport').onclick=async()=>{
+      const password=el('exportPassword').value
+      el('exportPassword').value=''
+      try{
+        const doc=await api('personal/export','POST',{password})
+        if(dialogVersion===activeDialog)save(new Blob([JSON.stringify(doc)],{type:'application/json'}),'SkyShelf-personal.json')
+      }catch(err){if(dialogVersion===activeDialog)fail(err)}
+    }
+    if(!account.admin)formAction(async()=>{
+      if(info.delete_at)await api('personal/deletion','DELETE')
+      else {
+        const body={username:el('confirmLogin').value,password:el('confirmPass').value}
+        el('confirmPass').value=''
+        await api('personal/deletion','POST',body)
+      }
+      notice(info.delete_at?'Удаление отменено':'Заявка принята. В разделе «Мои данные» можно отменить удаление.')
+    })
+  },
+  idle:()=>{
+    const active=sessionStorage.getItem('skyIdle')!=='on'
+    sessionStorage.setItem('skyIdle',active?'on':'off')
+    resetIdle()
+    notice(active?'Выход через 10 минут бездействия в этой вкладке':'Автовыход отключён')
+  },
+  device:id=>{
+    modal('Название этого сеанса','<form><label>Устройство<input id="deviceTitle" maxlength="80" required></label><button type="submit">Сохранить</button></form>')
+    formAction(async()=>{
+      await api('sessions/'+encodeURIComponent(id),'PATCH',{label:el('deviceTitle').value})
+      await refresh('sessions')
+    })
+  },
+  accessLog:async()=>{
+    const log=await api('access-log')
+    modal('История прав',log.map(x=>`<p>${date(x.created_at)} · ${esc(x.actor)} · ${esc(x.action)} · ${esc(x.subject)}</p>`).join('')||'Изменений нет')
+  },
+  invites:async()=>{
+    const list=await api('invites')
+    modal('Неиспользованные коды',list.map(t=>`<div class="member"><div>${esc(t.label||'Без подписи')}<small>До ${date(t.expires_at)}</small></div>${action('retire','Отозвать','',t.invite_id)}</div>`).join('')||'Активных кодов нет')
+  },
+  retire:async(id,b)=>{
+    await api('invites/'+encodeURIComponent(id),'DELETE')
+    b.closest('.member').remove()
+    notice('Код отозван')
+  },
+  keys:()=>modal('Клавиатура','<p>Alt + 1 — обзор. Alt + 2 — полёты. Alt + 3 — маршруты. Alt + 4 — медиа. Alt + 5 — сеансы. / — поиск на текущей странице. Esc — закрыть окно. ? — эта справка.</p>'),
+  operations:async()=>{
+    const start=performance.now(),d=await api('operations'),last=d.last_check
+    const average=(d.checks||[]).map(c=>c.restore_s).filter(Number.isFinite).slice(0,10)
+    modal('Состояние сервера',cards([['PostgreSQL',bytes(d.bytes)],['Задержка',format(Math.round(performance.now()-start),' мс')],['Сеансы',d.sessions],['Загрузки',d.uploads]])+
+      `<p>HTTPS · ${location.protocol==='https:'?'защищённое подключение':'локальный HTTP'}</p><p>Проверка восстановления · ${last?date(last.checked_at):'нет результатов'}</p>
+       ${last?`<p>Копия · ${bytes(last.bytes)} · ${last.flight_count} полётов · ${last.file_count} файлов</p>
+        <p>Свободно при проверке · ${bytes(last.free_bytes)}. Оценка следующего дампа с запасом · ${bytes(Math.ceil(d.bytes*1.2))}</p>`:''}
+       <p>Схема БД ${d.schema_version} · протокол от ${d.min_protocol} · подключения к базе ${d.connections} (предел кластера ${d.max_connections}). Активных запросов дольше 2 с · ${d.slow}.</p>
+       ${d.starts>=3?'<p role="alert">Проверьте перезапуски приложения. За 10 минут было запусков · '+d.starts+'</p>':''}
+       <p>Время сервера · ${date(d.server_time)}. Разница часов около ${Math.round((Date.now()-Date.parse(d.server_time))/1000)} с.</p>
+       <details><summary>Сверки резервных копий</summary><p>Оценка восстановления по последним сверкам · ${average.length?Math.ceil(average.reduce((x,y)=>x+y)/average.length)+' с':'нет данных'}. Журнал учитывает и уже удалённые копии.</p>
+       ${(d.checks||[]).map(c=>`<p>${date(c.checked_at)} · ${bytes(c.bytes)} · ${esc(c.dump_name||'без имени')}</p>`).join('')}</details>
+       <details><summary>Место по типам файлов</summary>${(d.storage||[]).map(t=>`<p>${esc(t.mime)} · ${bytes(t.bytes)}</p>`).join('')||'Нет файлов'}</details>
+       <p>Квота профиля · ${bytes(d.quota)}. Лимит файла · ${bytes(d.limit)}.</p>`)
+  },
+  reports:async()=>{
+    const renderReports=list=>list.map(r=>`<h3>${esc(r.project)}</h3>`+reportPreview(r)+`<small>До ${date(r.expires_at)}</small>`).join('')||'<p>Вам пока не предоставили доступ к отчётам.</p>'
+    const items=await api('reports')
+    const version=modal('Только просмотр',renderReports(items))
+    async function recheck(){
+      if(version!==dialogVersion)return
+      el('modalBody').replaceChildren()
+      try{
+        const next=await api('reports')
+        if(version!==dialogVersion)return
+        el('modalBody').innerHTML=renderReports(next)
+        reportTimer=setTimeout(recheck,15000)
+      }catch(err){if(version===dialogVersion){closeModal();fail(err)}}
+    }
+    reportTimer=setTimeout(recheck,15000)
+  },
+  rename:async id=>{
+    const f=await api('flights/'+encodeURIComponent(id))
+    modal('Сведения о выезде',`<form><label>Название<input required maxlength="100" id="flightName" value="${esc(f.name)}"></label>
+      <label>Общая заметка<input id="flightNote" maxlength="1000" value="${esc(f.note)}"></label>
+      <p>Версия ${f.revision}. Наблюдатели увидят изменённое название.</p><button type="submit" class="primary">Сохранить</button></form>`)
+    formAction(async()=>{
+      await api('flights/'+encodeURIComponent(id)+'/edit','POST',{name:el('flightName').value,note:el('flightNote').value,revision:f.revision})
+      await refresh('flights')
+    })
+  },
+  share:async id=>{
+    const f=data.flights.find(t=>t.id===id)
+    if(!f)throw Error('Обновите список')
+    const grants=(await api('observers')).filter(t=>t.flight===id)
+    const extra=data.flights.filter(item=>item.id!==id)
+    modal('Наблюдатели',`<p>Так выглядит отчёт для получателя</p>${reportPreview(f)}
+      <small>Проверьте название на личные данные. Координаты, даты вылета, заметки и оригинал скрыты. Получатель увидит срок действия.</small>
+      <form><label>Логин получателя<input id="viewer" required pattern="[a-zA-Z0-9_.\\-]{3,40}"></label>
+      <label>Название проекта для получателя<input id="shareProject" maxlength="80"></label>
+      ${extra.length?`<details><summary>Добавить полёты в этот проект</summary>
+        <small>До 50 записей. Для повторной выдачи обновится срок просмотра каждого выбранного отчёта. Добавленные позже выезды автоматически не откроются.</small>
+        ${extra.map((v,i)=>`<label><input type="checkbox" data-share-row="${i}"> ${esc(v.name)}</label>${reportPreview(v)}`).join('')}</details>`:''}
+      <label>Причина доступа (видна владельцу)<input id="grantReason" maxlength="120"></label>
+      <small>После отзыва открытый отчёт исчезнет при следующей сверке через 15 с. Сохранённые получателем копии и снимки экрана останутся.</small>
+      <label>Доступ в днях<input id="days" required type="number" value="7" min="1" max="30"></label>
+      <button class="primary" type="submit">Разрешить просмотр</button></form>
+      ${grants.map((g,i)=>`<p>${esc(g.username)} · ${esc(g.project)} · ${esc(g.reason)} · до ${date(g.expires_at)} <button data-remove-viewer="${i}">Отозвать</button></p>`).join('')}`)
+    formAction(async()=>{
+      await api('flights/'+encodeURIComponent(id)+'/observers','POST',{username:el('viewer').value,days:Number(el('days').value),reason:el('grantReason').value,
+        project:el('shareProject').value,include:[...el('modalBody').querySelectorAll('[data-share-row]:checked')].map(b=>extra[Number(b.dataset.shareRow)].id)})
+      notice('Доступ предоставлен')
+    })
+    for(const b of el('modalBody').querySelectorAll('[data-remove-viewer]'))b.onclick=async()=>{
+      try{
+        await api('flights/'+encodeURIComponent(id)+'/observers/'+encodeURIComponent(grants[Number(b.dataset.removeViewer)].viewer),'DELETE')
+        b.parentElement.remove()
+      }catch(err){fail(err)}
+    }
+  },
   reload:async()=>{await reloadAll();notice('Данные обновлены')},
   close:closeModal,
   clear:()=>{query='';el('filter').value='';results()},
@@ -626,6 +907,18 @@ const handlers={
     }
   },
   invite,flight,import:importCSV,addfile:addFile,preview,
+  thumb:async id=>{
+    const f=fileById(id)
+    const version=modal('Превью · '+f.name,`<div id="previewBox">Получаем превью…</div>
+      <p>Оригинал · ${bytes(f.size)}</p>${action('download','Скачать оригинал','download',id,'primary')}`,true)
+    const blob=await api('files/'+encodeURIComponent(id)+'/poster','GET',undefined,false,true)
+    if(version!==dialogVersion)return
+    const image=new Image()
+    image.alt=f.name
+    image.onerror=()=>{if(version===dialogVersion)el('previewBox').textContent='Не удалось прочитать миниатюру.'}
+    image.src=previewUrl=URL.createObjectURL(blob)
+    el('previewBox').replaceChildren(image)
+  },
   download:async(id,b)=>{
     const file=fileById(id)
     b.disabled=true
@@ -649,6 +942,23 @@ const handlers={
     await api('sessions/'+encodeURIComponent(id),'DELETE')
     await refresh('sessions')
   }),
+  quota:async id=>{
+    const u=data.users.find(item=>item.id===id)
+    if(!u||!account.admin)return
+    const version=dialogVersion
+    const {groups}=await api('operations')
+    if(version!==dialogVersion)return
+    const names={standard:'Обычная',guest:'Гость',archive:'Архивист'}
+    modal('Квота · '+u.username,`<form>
+      <label>Группа хранения<select id="quotaGroup">${Object.keys(names).map(key=>
+        `<option value="${key}" ${u.storage_group===key?'selected':''}>${names[key]} · ${bytes(groups[key])}</option>`).join('')}</select></label>
+      <p>Меняется лимит новых загрузок. Файлы и права пользователя сохранятся.</p>
+      <button type="submit">Сохранить</button></form>`)
+    formAction(async()=>{
+      await api('users/'+encodeURIComponent(id)+'/storage','POST',{group:el('quotaGroup').value})
+      await refresh('users')
+    })
+  },
   block:id=>{
     const user=data.users.find(u=>u.id===id)
     if(!user||user.admin)return
@@ -671,6 +981,12 @@ el('menu').onclick=()=>drawer(true)
 el('shade').onclick=()=>drawer(false)
 el('modal').oncancel=e=>{e.preventDefault();closeModal()}
 document.addEventListener('keydown',e=>{
+  if(account&&!el('modal').open&&!e.target.closest('input,textarea,select,[contenteditable]')){
+    const dest=['overview','flights','routes','media','sessions'][Number(e.key)-1]
+    if(e.altKey&&dest){e.preventDefault();showPage(dest);return}
+    if(e.key==='?'){e.preventDefault();handlers.keys()}
+    if(e.key==='/'&&el('filter')){e.preventDefault();el('filter').focus()}
+  }
   if(e.key==='Escape'&&!el('modal').open&&el('workspace').classList.contains('drawer')){
     drawer(false);el('menu').focus()
   }

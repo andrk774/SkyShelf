@@ -25,6 +25,10 @@ const origin='https://appassets.androidplatform.net/'
  const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}
  await page.waitForFunction(()=>document.getElementById('model').textContent.includes('Phantom'))
  await checkWidth();await shot('SkyShelf')
+ await click('url')
+ assert.equal(await page.innerText('[data-act=yes]'),'Открыть')
+ await click('cancel')
+ assert.equal(await page.evaluate(()=>calls.some(c=>c[0]==='open')),false)
  await click('dji');assert.deepEqual(await page.evaluate(()=>calls.pop()),['launchDJI','DJI GO'])
  await page.locator('input[data-step="0"]').check()
  await click('reset');assert.equal(await page.locator('#checklist :checked').count(),0)
@@ -68,6 +72,7 @@ const origin='https://appassets.androidplatform.net/'
  const exported=await page.evaluate(()=>calls.pop()[2])
  assert.match(exported,/,52,12,2,1,82/)
  await click('remove');await click('yes')
+ await page.waitForFunction(()=>document.querySelector('#tracks h2')?.textContent==='Мои записи · 0')
  assert.match(await page.textContent('#tracks'),/Мои записи · 0/)
  await page.evaluate(csv=>window.readTrack(csv),exported)
  assert.match(await page.textContent('#tracks'),/Мои записи · 1/)

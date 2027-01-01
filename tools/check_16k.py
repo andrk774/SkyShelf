@@ -4,6 +4,8 @@ from pathlib import Path
 import re
 import struct
 import sys
+import tempfile
+import shutil
 from zipfile import BadZipFile, ZipFile
 import zlib
 
@@ -56,7 +58,38 @@ def aligned(stream, size, machine):
     return all(loads)
 
 
-def report(path, flavor=None, strict=False):
+def report_set(path, flavor=None, strict=False):
+    """Check every split in a bundletool .apks, including ABI-only splits."""
+    if not str(path).endswith('.apks'):
+        return report(path,flavor,strict)
+    seen,errors=0,0
+    arm64=False
+    try:
+        with ZipFile(path) as bundle, tempfile.TemporaryDirectory() as folder:
+            for item in bundle.infolist():
+                if not item.filename.endswith('.apk'):
+                    continue
+                if item.file_size>1024**3 or seen>=2048:
+                    raise ValueError('превышен лимит проверяемого набора APK')
+                temp=Path(folder)/f'split-{seen}.apk'
+                with bundle.open(item) as source, temp.open('wb') as target:
+                    shutil.copyfileobj(source,target,1024*1024)
+                print(f"Проверка части {seen} · {re.sub('[^A-Za-z0-9_.+/-]', '_', item.filename)}")
+                with ZipFile(temp) as apk:
+                    arm64 |= any(n.startswith('lib/arm64-v8a/') and n.endswith('.so') for n in apk.namelist())
+                errors+=report(temp,flavor,strict,split=True)
+                temp.unlink()
+                seen+=1
+    except READ_ERRORS as exc:
+        print(f'Ошибка чтения набора APK · {exc}',file=sys.stderr)
+        return errors+1
+    if not seen or (flavor in DJI_ARM64 and not arm64):
+        print('Нет требуемых частей APK',file=sys.stderr)
+        errors+=1
+    return errors
+
+
+def report(path, flavor=None, strict=False, split=False):
     title = re.sub(r"[^A-Za-z0-9._-]", "_", Path(path).name)
     counts = {abi: [0, 0] for abi in MACHINES}
     limited = []
@@ -89,12 +122,19 @@ def report(path, flavor=None, strict=False):
     except READ_ERRORS as exc:
         errors += 1
         print(f"{title}: {exc}", file=sys.stderr)
-    if flavor in DJI_ARM64 and not counts["arm64-v8a"][0]:
+    if not split and flavor in DJI_ARM64 and not counts["arm64-v8a"][0]:
         violations.append("отсутствуют библиотеки arm64-v8a")
     for issue in violations:
         print(f"{title}: {issue}", file=sys.stderr)
     results = [f"{abi} — ограничение у {bad} из {total}" if bad else f"{abi} — {total} из {total} выровнены"
                for abi, (total, bad) in counts.items() if total]
+    if not split and flavor in DJI_ARM64:
+        actual = {x.split("/",1)[1] for x in limited if x.startswith("arm64-v8a/")}
+        baseline = DJI_ARM64[flavor]
+        if not errors and counts["arm64-v8a"][0]:
+            for status, values in (("Больше не в списке ограничений", baseline - actual),
+                                   ("Новые ограничения", actual - baseline)):
+                print(f"- {title} · {status} относительно 1.1.1 · " + (", ".join(sorted(values)) or "нет"))
     if errors:
         results.append(f"**ошибок чтения — {errors}**")
     if violations:
@@ -114,4 +154,4 @@ if __name__ == "__main__":
     parser.add_argument("apk", nargs="+")
     args = parser.parse_args()
     print("### Выравнивание сегментов ELF для страниц 16 КБ\n")
-    sys.exit(int(sum(report(path, args.flavor, args.strict) for path in args.apk) > 0))
+    sys.exit(int(sum(report_set(path, args.flavor, args.strict) for path in args.apk) > 0))

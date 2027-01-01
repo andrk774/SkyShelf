@@ -9,6 +9,7 @@
   <script defer src="/core.js"></script>
   <script defer src="/static/planner.js"></script>
   <script defer src="/static/panel.js"></script>
+  <script defer src="/static/passkeys.js"></script>
 </head>
 <body>
   <section id="gate">
@@ -43,6 +44,7 @@
         </label>
         <p id="authError" role="alert" hidden></p>
         <button class="primary" type="submit" id="accessSubmit" disabled>Войти на сервер</button>
+        <button type="button" id="passkeyLogin" hidden>Войти с ключом доступа</button>
         <small>Используйте учётную запись этого сервера. Данные аккаунта DJI не требуются.</small>
       </form>
     </div>

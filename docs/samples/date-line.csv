@@ -1,0 +1,3 @@
+timestamp_ms,lat,lon,altitude_m,speed_m_s,battery_pct,voltage_v,temp_c,satellites,pitch_deg
+0,1,179.999,3,1,96,11.8,34,14,-90
+12000,1,-179.999,4,2,95,11.8,35,14,-89

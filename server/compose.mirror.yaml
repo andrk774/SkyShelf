@@ -1,0 +1,11 @@
+# Supply SKY_MIRROR_DIR in .env. The directory must already exist on the host.
+services:
+  backup:
+    environment:
+      SKY_MIRROR: /mirror
+    volumes:
+      - type: bind
+        source: ${SKY_MIRROR_DIR:?Specify a dedicated directory on a mounted trusted volume}
+        target: /mirror
+        bind:
+          create_host_path: false

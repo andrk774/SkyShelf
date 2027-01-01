@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +55,8 @@ def check_apk(path, flavor):
             f'{path.name}: wrong package, version or build type')
     requested = set(re.findall(r"^uses-permission[^:]*: name='([^']+)'", info, re.M))
     allowed = {'android.permission.INTERNET'} if flavor == 'hub' else set()
+    if flavor == 'hub' and (VERSION,CODE) != ('1.1.1','3'):
+        allowed.add('android.permission.ACCESS_NETWORK_STATE')
     require(requested == allowed, f'{path.name}: unexpected permissions')
     with ZipFile(path) as apk:
         require(apk.testzip() is None and len(apk.namelist()) == len(set(apk.namelist())),
@@ -61,6 +64,9 @@ def check_apk(path, flavor):
         require(not any(n.startswith('lib/') or n.lower().endswith(
             ('.key', '.pem', '.jks', '.env', '.keystore', '.p12')) for n in apk.namelist()),
             f'{path.name}: unexpected private or native file')
+        for item in (ROOT / 'server/static').glob('planner.*'):
+            if item.suffix in ('.js', '.css'):
+                require(apk.read('assets/' + item.name)==item.read_bytes(), f'{path.name}: planner mismatch')
         for item in (ROOT / 'app/src/main/assets').iterdir():
             require(apk.read('assets/' + item.name) == item.read_bytes(),
                     f'{path.name}: mismatch in {item.name}')
@@ -85,6 +91,7 @@ def checksums(folder):
 
 
 def build(args):
+    subprocess.run([sys.executable, ROOT/'tools/preflight.py', 'scan'], cwd=ROOT, check=True)
     require(not output('git', 'status', '--porcelain', '--untracked-files=no'),
             'Commit tracked changes before packaging')
     require(args.keystore.is_file() and args.password_file.is_file(), 'Missing signing files')

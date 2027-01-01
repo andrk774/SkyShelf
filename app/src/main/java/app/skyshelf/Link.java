@@ -9,6 +9,7 @@ abstract class Link {
         void status(String message);
         void sample(String field, Object value);
         void result(String message);
+        default void commandResult(String message) { result(message); }
     }
     // sample keys: connected (Boolean), model (String), battery (Integer percent), voltage (Double V),
     // temp (Double C), altitude (Double m), satellites (Integer), speed (Double m/s),

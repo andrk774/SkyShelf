@@ -81,7 +81,7 @@ final class Driver extends Link {
 
     @Override void command(String action) {
         if (session != null) session.send(action);
-        else if (ui != null) ui.result("Дрон не подключён");
+        else if (ui != null) ui.commandResult("Дрон не подключён");
     }
 
     private static String error(IDJIError e) {
@@ -296,6 +296,7 @@ final class Driver extends Link {
         }
 
         private void homeDistance() {
+            ui.sample("homeKnown", homeSet && validPoint(homeLat, homeLon));
             if (!homeSet || !gpsFix || !validPoint(latitude, longitude) || !validPoint(homeLat, homeLon)) {
                 ui.sample("homeDistance", null);
                 return;
@@ -347,6 +348,7 @@ final class Driver extends Link {
             watch(createKey(FlightControllerKey.KeyAircraftLocation3D), v -> {
                 Double lat = v == null ? null : v.getLatitude();
                 Double lon = v == null ? null : v.getLongitude();
+                ui.sample("gpsPending", !gpsFix && validPoint(lat, lon));
                 boolean valid = gpsFix && validPoint(lat, lon);
                 latitude = valid ? lat : null;
                 longitude = valid ? lon : null;
@@ -418,13 +420,13 @@ final class Driver extends Link {
             } catch (RuntimeException | LinkageError e) {
                 ui.result("Видеопоток DJI недоступен при отключении");
             }
-            if (pending != null) ui.result("Связь потеряна, результат команды неизвестен");
+            if (pending != null) ui.commandResult("Связь потеряна, результат команды неизвестен");
             pending = null;
         }
 
         void send(String action) {
             if (pending != null) {
-                ui.result("Дождитесь ответа на предыдущую команду");
+                ui.commandResult("Дождитесь ответа на предыдущую команду");
                 return;
             }
             Object request = pending = new Object();
@@ -527,7 +529,7 @@ final class Driver extends Link {
             if (session != this || pending != request) return;
             preparing = false;
             pending = null;
-            ui.result(message);
+            ui.commandResult(message);
         }
     }
 

@@ -1,0 +1,15 @@
+# Overlay for small Linux hosts. Apply after ../compose.yaml.
+services:
+  db:
+    mem_limit: 512m
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_parallel_workers_per_gather=0", "-c", "maintenance_work_mem=32MB"]
+  app:
+    mem_limit: 512m
+    cpus: 1.0
+    environment:
+      SKY_MAX_MIB: 64
+  backup:
+    mem_limit: 256m
+    cpus: 0.5
+  proxy:
+    mem_limit: 128m

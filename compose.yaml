@@ -6,8 +6,10 @@ x-postgres-client: &db
   PGPASSWORD: ${SKY_PASSWORD:?Run the setup script}
 services:
   db:
+    stop_grace_period: 2m
     image: postgres:17-bookworm
     restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -22,19 +24,27 @@ services:
       timeout: 4s
       retries: 24
   app:
+    stop_grace_period: 100s
     build:
       context: .
       dockerfile: server/Dockerfile
-    image: skyshelf-server:1.1.1
+    image: skyshelf-server:1.2.0
     restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
     depends_on:
       db:
         condition: service_healthy
     environment:
       <<: *db
+      SKY_WEBAUTHN_ORIGIN: ${SKY_WEBAUTHN_ORIGIN:-}
       SKY_BOOTSTRAP: ${SKY_BOOTSTRAP:?Run the setup script}
       SKY_MAX_MIB: ${SKY_MAX_MIB:-512}
       SKY_QUOTA_MIB: ${SKY_QUOTA_MIB:-10240}
+      SKY_GUEST_MIB: ${SKY_GUEST_MIB:-1024}
+      SKY_ARCHIVE_MIB: ${SKY_ARCHIVE_MIB:-51200}
+      SKY_RETENTION: ${SKY_RETENTION:-7}
+      SKY_WEEKLY: ${SKY_WEEKLY:-0}
+      SKY_MONTHLY: ${SKY_MONTHLY:-0}
     read_only: true
     tmpfs:
       - /tmp:size=1152m,mode=1777
@@ -46,10 +56,12 @@ services:
     security_opt:
       - no-new-privileges:true
   proxy:
+    stop_grace_period: 30s
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
     ports:
-      - "${SKY_HOST:?Run the setup script}:8443:8443"
+      - "${SKY_HOST:?Run the setup script}:${SKY_PORT:-8443}:8443"
     depends_on:
       app:
         condition: service_healthy
@@ -60,8 +72,10 @@ services:
       - certificates:/data
       - proxy_config:/config
   backup:
+    stop_grace_period: 2m
     image: postgres:17-bookworm
     restart: unless-stopped
+    logging: {driver: json-file, options: {max-size: '10m', max-file: '3'}}
     depends_on:
       app:
         condition: service_healthy
@@ -69,9 +83,14 @@ services:
       <<: *db
       SKY_BACKUP_HOURS: ${SKY_BACKUP_HOURS:-24}
       SKY_RETENTION: ${SKY_RETENTION:-7}
+      SKY_BACKUP_TIME: ${SKY_BACKUP_TIME:-}
+      SKY_BACKUP_TZ: ${SKY_BACKUP_TZ:-UTC}
+      SKY_WEEKLY: ${SKY_WEEKLY:-0}
+      SKY_MONTHLY: ${SKY_MONTHLY:-0}
     volumes:
       - ./backups:/backups
       - ./server/backup.sh:/backup.sh:ro
+      - ./server/schema.sql:/sky-schema.sql:ro
       - ./server/restore.sh:/restore.sh:ro
     entrypoint: ["/bin/sh", "/backup.sh"]
 volumes:

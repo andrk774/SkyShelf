@@ -1,0 +1,88 @@
+#toolstrip{margin:-10px 0 6px;flex-wrap:wrap}#toolstrip button{padding-inline:0}#toolstrip small{margin:0}
+.toolgrid{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+.toolgrid button{font-size:13px;padding:10px 3px;border:1px solid var(--line);overflow-wrap:anywhere}
+#matches>div+div{border-top:1px solid var(--line)}
+#matches [data-pin][aria-pressed=true]{background:#fff2cd;color:#7b4708}
+#desk label,#training label,#approve label{display:block;margin:12px 0}
+#desk input[type=checkbox],#approve input{accent-color:var(--teal);min-height:0;width:20px;height:20px;vertical-align:middle}
+#desk,#training,#compat,#hubContent,.toolgrid,.actions,.stats{overflow-wrap:anywhere}
+#training button,#desk button,#pins button{white-space:normal}
+#desk .actions,#pins,.pref-large .actions,.pref-gloves .actions{flex-wrap:wrap}
+#training progress{accent-color:var(--teal);width:100%}
+#training output{display:block;padding:12px;color:var(--teal)}
+#training fieldset{min-width:0;border:1px solid var(--line);border-radius:12px}
+#training [aria-pressed=true]{background:var(--teal);color:white}
+#training summary{cursor:pointer;padding:9px 0;font-weight:600}
+#training .answers{display:grid;gap:8px}
+#training .answers button{justify-content:flex-start;text-align:left}
+#desk .panel,#training .panel{margin-block:12px}
+#pins:empty{display:none}
+#pins:not(:empty){margin:8px 0}
+#desk h3,#compat h3{margin:8px 0}
+#desk [type=search]{width:100%}
+body.pref-dark{--ink:#e3f2f0;--line:#365359;--muted:#afc7c6;--soft:#213b41;--teal:#75ebce;background:#0a191e;color-scheme:dark}
+.pref-dark :is(.panel,input,select,details,textarea,fieldset,.stats>div,.entry){background:#132c33;color:var(--ink)}
+.pref-dark .action,.pref-dark .active:not(nav button),.pref-dark .tag{color:#0c302a;background:#85e6d1}
+.pref-dark .danger{background:#722b33;color:white}
+body.pref-contrast{--ink:black;--muted:#102626;--soft:#dce7e7;--teal:#004536;--line:#0a292a;background:white;color-scheme:light}
+.pref-contrast :is(.panel,input,select,textarea,details,.stats>div,.entry){background:white;color:black;border:2px solid black}
+.pref-contrast button{outline:1px solid currentColor;outline-offset:-1px}
+.pref-large :is(p,button:not(nav button),input,select,.stats b,label,small,textarea){font-size:18px;overflow-wrap:anywhere;white-space:normal;height:auto}
+.pref-large :is(.stats,.toolgrid),.pref-gloves .toolgrid{grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr))}
+.pref-large :is(.row,.actions),.pref-gloves .row{flex-wrap:wrap;height:auto}
+.pref-large .stats b{overflow:visible;text-overflow:clip}
+.pref-gloves button:not(nav button){min-height:56px;min-width:min(56px,100%)}
+.pref-left .actions{flex-direction:row-reverse;justify-content:flex-end}
+.showcase :is(nav,header,#toast,#shade){display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{header,nav,#toast,button,#matches,#finder,.toolgrid{display:none!important}body{background:white;color:black}.panel{break-inside:avoid;box-shadow:none}}
+#model,#list,#comparison,#training,#desk{overflow-wrap:anywhere;min-width:0}
+#training input,#training select,#training textarea,#hubContent select{max-width:100%;box-sizing:border-box}
+#training select,#desk select{white-space:nowrap;text-overflow:ellipsis}
+#approve .actions{flex-wrap:wrap}
+#approve label{overflow-wrap:anywhere}
+#hubContent [data-diff] label,#hubContent [data-diff] select{display:block;width:100%;margin:8px 0}
+#privacy :is(input,textarea,select){display:block;width:100%;box-sizing:border-box;max-width:100%;margin:8px 0}
+#privacy output{display:block;color:var(--teal);margin-top:10px}
+main button,main input,main select,main summary{scroll-margin-block:76px 92px}
+#compat{overflow-wrap:anywhere}#apkResult{display:block;white-space:pre-wrap}
+#shade .panel{max-height:85vh;overflow:auto;overflow-wrap:anywhere}
+#shade .actions{position:sticky;bottom:0;background:inherit;flex-wrap:wrap}
+#compat details{margin-block:12px}
+#dialog{white-space:pre-line}
+#deskMessages:empty{display:none}
+#deskMessages p,.filename p{user-select:text;white-space:pre-wrap}
+.filename summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;display:block;padding:9px;color:var(--teal)}
+.filename summary::before{content:"▸  "}
+.filename[open] summary::before{content:"▾  "}
+#summary summary,#metrics+details summary{cursor:pointer;color:var(--teal)}
+#spokenSummary:not(:empty){display:block;margin:10px 0}
+main [aria-invalid=true]{outline:3px solid #c3542f;outline-offset:1px}
+.pref-gloves :is(.actions,.tabs,.row,.toolgrid){gap:12px}
+.pref-gloves summary{padding-block:14px}
+.pref-large :is(.stats>div,.tag,h3,summary,.cap){font-size:18px;overflow-wrap:anywhere}
+.pref-large main :is(.row,.stats)>*{min-width:0}
+.pref-large .stats b{font-size:1.35em}
+.pref-dark:not(.pref-contrast) :is(.tabs button:not(.active),.jline,.jfields input:not([type=checkbox]),.jfields textarea,#hubLogin input){background:#17383e;color:var(--ink)}
+.pref-dark:not(.pref-contrast) .stats .low b{color:#ffbea9}
+.pref-dark:not(.pref-contrast) .hero .action{color:#102830}
+.pref-contrast :is(.tabs button.active,.action:not(.hero *)){background:#002e25;color:white}
+.pref-contrast:not(.showcase) .hero .action{background:white;color:black}
+.pref-contrast .tag.warn{color:black;border:2px dashed black;background:white}
+.pref-left .actions{flex-direction:row;justify-content:flex-start}
+.pref-left .actions>*{flex-grow:0}
+.pref-left #nav{justify-content:flex-start}
+.pref-left #nav button{flex:0 1 92px}
+#jmeta[open] #jedit,#privacy .panel:focus-within #buildReport,#jmanual{position:sticky;bottom:var(--desk-keyboard,76px);z-index:2;box-shadow:0 -2px 12px #14292926}
+@media(max-height:520px){#jmeta[open] #jedit,#privacy .panel:focus-within #buildReport,#jmanual{bottom:var(--desk-keyboard,58px)}}
+@media(min-width:900px){
+ main.wrap:has(#log:not([hidden])){max-width:1250px}
+ #log:has(#jlist){display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:0 20px}
+ #log>h1{grid-column:1/-1}
+ #log:has(#jlist) #tracks{position:sticky;top:70px;align-self:start;max-height:calc(100vh - 155px);overflow-y:auto;scrollbar-gutter:stable}
+}
+@media print{
+ #desk>:not(#printGuide):not(h1){display:none!important}
+ #desk #printGuide label{display:none}
+ #desk #printGuide,#desk #printGuide *{color:black;background:white}
+}

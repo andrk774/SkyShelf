@@ -232,7 +232,7 @@ final class Driver extends Link {
             if (flight != null) flight.setStateCallback(null);
             flight = next;
             clear("altitude", "speed", "satellites", "lat", "lon", "heading", "mode",
-                    "homeDistance", "motors", "airborne", "remaining");
+                    "homeDistance", "motors", "airborne", "remaining", "gpsPending", "homeKnown");
             if (next != null) next.setStateCallback(state -> main.post(() -> {
                 if (flight == next) flightSample(state);
             }));
@@ -244,7 +244,11 @@ final class Driver extends Link {
             boolean valid = point != null && gps != null && gps != GPSSignalLevel.NONE &&
                     gps != GPSSignalLevel.LEVEL_0 && LocationCoordinate2D.isValid(point.getLatitude(), point.getLongitude());
             LocationCoordinate2D home = state.getHomeLocation();
-            if (valid && state.isHomeLocationSet() && home != null && home.isValid()) {
+            boolean homeKnown = state.isHomeLocationSet() && home != null && home.isValid();
+            ui.sample("gpsPending", point != null && !valid &&
+                    LocationCoordinate2D.isValid(point.getLatitude(), point.getLongitude()));
+            ui.sample("homeKnown", homeKnown);
+            if (valid && homeKnown) {
                 Location.distanceBetween(point.getLatitude(), point.getLongitude(),
                         home.getLatitude(), home.getLongitude(), distance);
                 ui.sample("homeDistance", finite(distance[0]));
@@ -373,7 +377,7 @@ final class Driver extends Link {
         }
 
         void cancelCommand() {
-            if (busy) ui.result("Устройство изменилось, проверьте состояние камеры");
+            if (busy) ui.commandResult("Устройство изменилось, проверьте состояние камеры");
             actionId++;
             busy = false;
             preparing = false;
@@ -381,11 +385,11 @@ final class Driver extends Link {
 
         void command(String action) {
             if (busy) {
-                ui.result("Дождитесь ответа устройства");
+                ui.commandResult("Дождитесь ответа устройства");
                 return;
             }
             if (product == null || !product.isConnected()) {
-                ui.result("Устройство отключено");
+                ui.commandResult("Устройство отключено");
                 return;
             }
             final int id = ++actionId;
@@ -394,7 +398,7 @@ final class Driver extends Link {
                 if (id == actionId && busy) {
                     busy = false;
                     preparing = false;
-                    ui.result("Нет подтверждения DJI. Проверьте состояние устройства");
+                    ui.commandResult("Нет подтверждения DJI. Проверьте состояние устройства");
                 }
             }, 12000);
             CompletionCallback<DJIError> done = error -> main.post(() -> finish(id, error));
@@ -425,7 +429,7 @@ final class Driver extends Link {
             if (id != actionId || !busy) return;
             busy = false;
             preparing = false;
-            ui.result(error == null ? "DJI подтвердил команду" : "DJI • " + describe(error));
+            ui.commandResult(error == null ? "DJI подтвердил команду" : "DJI • " + describe(error));
         }
 
         // An absolute angle avoids the model-specific reset() toggle on Phantom.

@@ -1,0 +1,39 @@
+#training{padding-bottom:18px}
+#training .panel{min-width:0}
+#training h1{margin-bottom:0}
+#training .tr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#training .tr-grid>*{min-width:0}
+#training .tr-box{padding:12px;border-radius:14px;background:#edf4f1;color:#133930;font-size:14px;margin:6px 0}
+#training .tr-box small{color:#315f55}
+#training .tr-lab{margin-top:10px}
+#training .tr-lab svg{display:block;width:100%;max-width:500px;border-radius:13px;background:#edf4f1;margin:8px auto}
+#training .tr-lab text{font-size:12px;fill:#133b31}
+#training .tr-lab canvas{max-height:none;width:100%;border-radius:12px;image-rendering:pixelated}
+#training .tr-lab table{width:100%;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;border-collapse:collapse}
+#training .tr-lab :is(td,th){padding:5px;border-bottom:1px solid var(--line)}
+#training .tr-mark{background:#ffeed7;color:#783a04}
+#training pre{white-space:pre-wrap;border-radius:12px;background:#122930;color:#ddfff2;padding:10px;overflow-wrap:anywhere;font-size:13px}
+#training input[type=range],#training input[type=file],#training textarea{display:block;width:100%}
+#training input[type=file]{padding-inline:0;font-size:13px}
+#training textarea{min-height:85px;font:14px/1.5 monospace;border-radius:12px;padding:10px;border:1px solid var(--line)}
+#training .answers button{padding:13px 16px;font-weight:600}
+#training .answers button:disabled{opacity:1}
+#training output:empty,#training small:empty{display:none}
+#training output{margin-top:8px;background:var(--soft);border-radius:12px}
+#training #lesson{scroll-margin-top:68px}
+#training #lesson progress{height:8px}
+#training #lessonList{margin-top:7px}
+#training #later,#training #playSteps,#training #ticket,#training #course,#training #runCustom{color:white;background:#006857}
+#training #event h3{margin:8px 0}
+#training #event .tr-grid{margin-top:4px}
+#training .actions>*{flex:1 1 auto}
+#training #resetPrompt button{margin:8px 6px 0 0}
+#training #confirmLearn{color:white;background:#aa3828}
+#training summary{font-weight:650}
+#training .answers [aria-pressed=true]{border:1px solid currentColor}
+@media(max-width:360px){#training .actions button{min-width:42%;font-size:13px;padding-inline:8px}#training .tr-box{padding:9px}#training .tag{white-space:normal}}
+@media(min-width:650px){#training .answers{grid-template-columns:repeat(2,minmax(0,1fr))}#training .tr-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}}
+.pref-dark #training .tr-box{background:#214039;color:var(--ink)}
+.pref-dark #training .tr-box small{color:#cde2da}
+.pref-large #training .answers,.pref-large #training .tr-grid{grid-template-columns:1fr}
+.pref-large #training .answers button{font-size:18px}

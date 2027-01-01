@@ -1,5 +1,6 @@
 """SkyShelf Server. Only the static interface and account entry points are public."""
 import asyncio
+from contextlib import suppress
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import auth, library
+from . import passkeys, auth, library, operations, handoff
 
 BASE = Path(__file__).resolve().parent
 ASSETS = BASE.parent / 'app/src/main/assets'
@@ -19,12 +20,26 @@ ASSETS = BASE.parent / 'app/src/main/assets'
 @asynccontextmanager
 async def lifespan(app):
     await run_in_threadpool(auth.setup)
-    yield
+    async def sweep():
+        while True:
+            with suppress(psycopg.Error):
+                await run_in_threadpool(operations.clear_expired_accounts)
+            await asyncio.sleep(3600)
+    task=asyncio.create_task(sweep())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
-app = FastAPI(title='SkyShelf Server',version='1.1.1',lifespan=lifespan,
+app = FastAPI(title='SkyShelf Server',version='1.2.0',lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.api,prefix='/api')
+app.include_router(passkeys.api,prefix='/api')
+app.include_router(handoff.api,prefix='/api')
+app.include_router(operations.api,prefix='/api')
 app.include_router(library.api,prefix='/api')
 app.mount('/static',StaticFiles(directory=BASE/'static'),name='static')
 
@@ -37,6 +52,8 @@ class Limits:
         if scope['type'] != 'http':
             return await self.app(scope,receive,send)
         remaining = library.MAX_BYTES + 65536 if scope['path']=='/api/files' else 2*1024*1024
+        if scope['path'].startswith('/api/passkeys/'):
+            remaining = 65536
         headers = dict(scope['headers'])
         if int(headers.get(b'content-length', b'0')) > remaining:
             return await JSONResponse({'detail':'Запрос слишком велик'},413)(scope,receive,send)
@@ -91,16 +108,37 @@ def drone():
     return FileResponse(ASSETS/'drone.svg',media_type='image/svg+xml')
 
 
+@app.get('/live')
+def live():
+    return {'ok':True}
+
+
 @app.get('/health')
 def health():
     with auth.db() as conn:
         conn.execute('SELECT 1 FROM accounts LIMIT 1')
-    return {'ok':True,'version':'1.1.1'}
+    return {'ok':True,'version':'1.2.0'}
 
 
-def state(token):
+def event_session(first):
+    if not isinstance(first,dict):
+        return None
     with auth.db() as conn:
-        return auth.lookup(conn,token)
+        ticket=first.get('ticket')
+        if isinstance(ticket,str) and 1<=len(ticket)<=128:
+            row=conn.execute("DELETE FROM socket_tickets WHERE digest=%s AND expires_at>now() RETURNING sid",
+                             (auth.digest(ticket),)).fetchone()
+            return row and row['sid']
+        token=first.get('token')
+        user=auth.lookup(conn,token) if isinstance(token,str) else None
+        return user and user['sid']
+
+
+def state(sid):
+    with auth.db() as conn:
+        return conn.execute("""SELECT a.flights,a.routes,a.files,a.users,a.device_events
+            FROM accounts a JOIN sessions s ON a.id=s.owner
+            WHERE s.id=%s AND s.expires_at>now() AND a.active""",(sid,)).fetchone()
 
 
 @app.websocket('/api/events')
@@ -109,8 +147,8 @@ async def events(ws: WebSocket):
     await ws.accept()
     try:
         first = await asyncio.wait_for(ws.receive_json(),timeout=8)
-        token = first.get('token') if isinstance(first,dict) else None
-        old = await run_in_threadpool(state, token) if isinstance(token,str) else None
+        sid = await run_in_threadpool(event_session,first)
+        old = await run_in_threadpool(state,sid) if sid else None
         if not old:
             await ws.close(4401)
             return
@@ -124,13 +162,15 @@ async def events(ws: WebSocket):
                 await asyncio.sleep(1.5)
             except asyncio.TimeoutError:
                 pass
-            fresh = await run_in_threadpool(state,token)
+            fresh = await run_in_threadpool(state,sid)
             if not fresh:
                 await ws.close(4401)
                 return
             for name in ('flights','files','routes','users'):
                 if old[name]!=fresh[name]:
                     await ws.send_json({'type':'changed','resource':name})
+            if old['device_events']!=fresh['device_events']:
+                await ws.send_json({'type':'changed','resource':'sessions'})
             old = fresh
     except (WebSocketDisconnect, OSError):
         pass

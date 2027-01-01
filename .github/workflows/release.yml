@@ -38,6 +38,8 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Check certificate, version, permissions, assets, server archive and SHA-256
         run: python3 tools/release.py verify "$RUNNER_TEMP/public"
+      - name: Verify published links from README
+        run: python3 tools/preflight.py links --version "$VERSION" --verified-dir "$RUNNER_TEMP/public"
       - name: Install signed APK and verify navigation
         env:
           FLAVOR: ${{ matrix.flavor }}

@@ -33,6 +33,7 @@ final class Hub {
     private String origin, token;
     private volatile HttpsURLConnection active;
     private volatile boolean closed;
+    private long serverDate;
     private final ContentResolver resolver;
 
     Hub(ContentResolver resolver) { this.resolver=resolver; }
@@ -62,12 +63,17 @@ final class Hub {
     String run(String op,String payload,Uri uri) {
         JSONObject result=new JSONObject();
         String error=null;
+        boolean retry=false;
+        serverDate=0;
         try {
             if (closed || payload==null || payload.length()>1024*1024) throw new IllegalArgumentException();
             result.put("data",execute(op,new JSONObject(payload),uri));
         } catch (Rejected e) {
             if (e.code==401) token=null;
             error=e.getMessage();
+            if (e.code==404 && ("preferences".equals(op)||"saveSettings".equals(op)))
+                error="Для переноса настроек обновите сервер SkyShelf до версии 1.2 или новее.";
+            retry=e.code>=500 || e.code==429 || e.code==408;
         } catch (SSLException e) {
             error="Проверьте сертификат HTTPS, имя сервера и дату на телефоне.";
         } catch (IllegalArgumentException e) {
@@ -75,6 +81,7 @@ final class Hub {
         } catch (JSONException e) {
             error="Сервер вернул данные неизвестного формата.";
         } catch (IOException | RuntimeException e) {
+            retry=e instanceof IOException;
             error="Не удалось завершить обмен. Проверьте сервер, сеть и доступ к файлам.";
         } finally {
             HttpsURLConnection c=active;
@@ -86,7 +93,7 @@ final class Hub {
             }
         }
         try {
-            result.put("error",error);
+            result.put("error",error).put("retry",retry).put("serverDate",serverDate);
             result.put("signed",token!=null);
         } catch (JSONException impossible) { throw new AssertionError(impossible); }
         return result.toString();
@@ -103,7 +110,7 @@ final class Hub {
             String key=login.getString("token");
             if (!key.matches("[A-Za-z0-9_.=~-]{1,2048}")) throw new JSONException("token");
             token=key;
-            return new JSONObject().put("username",user).put("origin",origin);
+            return new JSONObject().put("username",user).put("origin",origin).put("events",login.optBoolean("socket_tickets",false)).put("id",login.getJSONObject("user").optString("id",""));
         }
         if (token==null) throw new Rejected(401,"Войдите в учётную запись сервера.");
         switch(op) {
@@ -111,17 +118,33 @@ final class Hub {
                 request("/api/logout",new JSONObject());
                 token=null;
                 return true;
-            case "flights": case "routes": case "files":
+            case "socketTicket":
+                return new JSONObject(request("/api/socket-ticket",new JSONObject()));
+            case "preferences": case "saveSettings":
+                return new JSONObject(request("/api/preferences","saveSettings".equals(op)?p:null));
+            case "files": {
+                String cursor=p.optString("after","");
+                if (!cursor.isEmpty()&&!cursor.matches("[a-fA-F0-9-]{36}")) throw new JSONException("cursor");
+                String page=request("/api/files?limit=25"+(cursor.isEmpty()?"":"&after="+cursor),null);
+                return page.trim().startsWith("[")?new JSONArray(page):new JSONObject(page);
+            }
+            case "flights": case "routes":
                 return new JSONArray(request("/api/"+op,null));
             case "push":
                 return new JSONObject(request("/api/flights",p));
+            case "edit": {
+                String flight=p.getString("id");
+                if (!flight.matches("[a-f0-9]{64}")) throw new JSONException("id");
+                p.remove("id");
+                return new JSONObject(request("/api/flights/"+flight+"/edit",p));
+            }
             case "pull":
                 String id=p.getString("id");
                 if (!id.matches("[a-f0-9]{64}")) throw new JSONException("id");
                 return new JSONObject(request("/api/flights/"+id,null));
             case "upload": case "download":
                 if (uri==null || !"content".equals(uri.getScheme())) throw new Rejected(0,"Файл не выбран.");
-                if ("upload".equals(op)) return upload(uri,p.getString("kind"));
+                if ("upload".equals(op)) return upload(uri,p.getString("kind"),p.optInt("speed",0));
                 download(uri,p);
                 return true;
             default: throw new JSONException("op");
@@ -170,7 +193,8 @@ final class Hub {
         throw new Rejected(code,message);
     }
 
-    private static String read(HttpsURLConnection c) throws IOException {
+    private String read(HttpsURLConnection c) throws IOException {
+        serverDate=c.getDate();
         check(c);
         try (InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()) {
             copy(in,out,MAX_JSON,null);
@@ -191,7 +215,7 @@ final class Hub {
         return count;
     }
 
-    private JSONObject upload(Uri uri,String kind) throws IOException,JSONException {
+    private JSONObject upload(Uri uri,String kind,int speed) throws IOException,JSONException {
         if (!"media".equals(kind) && !"firmware".equals(kind)) throw new JSONException("kind");
         String name;
         try (Cursor cursor=resolver.query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)) {
@@ -204,6 +228,72 @@ final class Hub {
         String ext=name.substring(name.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
         if (!ext.matches("media".equals(kind)?"jpg|jpeg|png|webp|heic|mp4|mov|m4v|webm":"zip|bin"))
             throw new Rejected(415,"Этот формат не поддерживается в выбранном разделе.");
+        // Hash first to locate a server-confirmed prefix even after app restart.
+        MessageDigest hasher=sha256();
+        long length=0;
+        byte[] buffer=new byte[512*1024];
+        try (InputStream in=resolver.openInputStream(uri)) {
+            if(in==null) throw new IOException();
+            for(int n;(n=in.read(buffer))!=-1;) {
+                length+=n;
+                if(length>MAX_FILE || closed)throw new IOException();
+                hasher.update(buffer,0,n);
+            }
+        }
+        if(length==0)throw new Rejected(413,"Файл пуст.");
+        String hash=digest(hasher);
+        JSONObject start=new JSONObject().put("name",name).put("kind",kind).put("size",length).put("sha256",hash);
+        JSONObject state;
+        try { state=new JSONObject(request("/api/uploads",start)); }
+        catch(Rejected oldServer) {
+            if(oldServer.code!=404)throw oldServer;
+            return legacyUpload(uri,kind,name);
+        }
+        if(!state.has("file")) {
+            String id=state.getString("id");
+            long offset=state.getLong("received");
+            if(!id.matches("[a-fA-F0-9-]{36}") || offset<0 || offset>=length ||
+                offset%buffer.length!=0 || state.getInt("chunk")!=buffer.length) throw new IOException();
+            try (InputStream in=resolver.openInputStream(uri)) {
+                if(in==null)throw new IOException();
+                for(long left=offset;left>0;) {
+                    int n=in.read(buffer,0,(int)Math.min(buffer.length,left));
+                    if(n<0 || closed)throw new IOException();
+                    left-=n;
+                }
+                long first=offset,started=android.os.SystemClock.elapsedRealtime();
+                while(offset<length) {
+                    int count=(int)Math.min(buffer.length,length-offset);
+                    for(int pos=0;pos<count;) {
+                        int n=in.read(buffer,pos,count-pos);
+                        if(n<0 || closed)throw new IOException();
+                        pos+=n;
+                    }
+                    if(speed>=128 && speed<=8192) {
+                        long expected=(offset-first+count)*1000/(speed*1024L);
+                        long wait=expected-(android.os.SystemClock.elapsedRealtime()-started);
+                        if(wait>0)android.os.SystemClock.sleep(wait);
+                        if(closed)throw new IOException();
+                    }
+                    HttpsURLConnection c=open("/api/uploads/"+id+"?offset="+offset);
+                    c.setRequestMethod("PUT");
+                    c.setDoOutput(true);
+                    c.setRequestProperty("Content-Type","application/octet-stream");
+                    c.setFixedLengthStreamingMode(count);
+                    try(OutputStream out=c.getOutputStream()){out.write(buffer,0,count);}
+                    state=new JSONObject(read(c));
+                    offset+=count;
+                    if(state.getLong("received")!=offset)throw new IOException();
+                }
+            }
+        }
+        JSONObject confirmed=state.getJSONObject("file");
+        if(!hash.equals(confirmed.getString("sha256")) || length!=confirmed.getLong("size"))
+            throw new Rejected(409,"Итоговый файл отличается от выбранного.");
+        return confirmed;
+    }
+
+    private JSONObject legacyUpload(Uri uri,String kind,String name) throws IOException,JSONException {
         String boundary="SkyShelf-"+UUID.randomUUID();
         HttpsURLConnection c=open("/api/files?kind="+kind);
         c.setRequestMethod("POST");

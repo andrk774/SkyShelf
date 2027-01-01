@@ -1,0 +1,100 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs')
+const base=path.resolve(__dirname,'../app/src/main/assets')
+const origin='https://appassets.androidplatform.net/'
+;(async()=>{
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM||undefined})
+  try{
+    const page=await browser.newPage({viewport:{width:320,height:680},locale:'ru-RU'})
+    const errors=[]
+    page.on('pageerror',err=>errors.push(err))
+    page.setDefaultTimeout(6000)
+    await page.route('**/*',route=>{
+      const file=path.basename(route.request().url())
+      if(route.request().url()!==origin+file||!fs.existsSync(base+'/'+file))return route.abort()
+      return route.fulfill({path:base+'/'+file})
+    })
+    await page.addInitScript(()=>{
+      window.calls=[]
+      window.Sky={
+        family:()=>'4',model:()=>null,canSync:()=>true,
+        compatibility:()=>JSON.stringify({family:'4',api:35,android:'15',version:'1.1.1',flavor:'MSDK 4',page:16384,abi:'arm64-v8a',history:['123\tapp:csdk\tinterrupted']}),
+        command:a=>window.calls.push(a),connect:()=>window.calls.push('connect'),offlineNext:()=>true
+      }
+    })
+    const width=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),
+      await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(x=>x.getBoundingClientRect().right>innerWidth+2).slice(0,3).map(x=>x.outerHTML.slice(0,130)).join(' ')))
+    const shot=async n=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,n+'.png')})}
+    await page.goto(origin+'index.html')
+    await page.waitForFunction(()=>window.deskView&&loaded)
+    await width();await shot('start')
+    await page.click('#status')
+    const report=await page.innerText('#compat')
+    for(const s of ['arm64-v8a','16 КБ','Android 16','app:csdk','Отсутствует','pageSizeCompat'])assert(report.includes(s),s)
+    await page.click('#testBuild summary')
+    await page.selectOption('#candidate','5')
+    await page.check('#haveKey')
+    assert.match(await page.innerText('#preflight'),/app.skyshelf.v5/)
+    assert.match(await page.innerText('#preflight'),/Android 16/)
+    await page.click('#safeNext')
+    assert.match(await page.innerText('#compat'),/Включён владельцем/)
+    await page.click('#info [data-act=desk]')
+    await page.fill('#finder','копия')
+    assert.equal(await page.locator('#matches [data-act]').count(),3)
+    await page.click('#matches [data-pin=log]')
+    await page.fill('#finder','')
+    await page.check('#useDrone');await page.check('#useKey')
+    assert.match(await page.innerText('#advice'),/MSDK 4/)
+    await page.uncheck('#useDrone');await page.check('#useServer')
+    assert.match(await page.innerText('#advice'),/Hub/)
+    for(const k of ['gloves','large','left','dark','contrast']){
+      await page.check('[data-pref='+k+']');await width()
+    }
+    await page.click('#undo')
+    assert.equal(await page.isChecked('[data-pref=contrast]'),false)
+    await page.click('#matches [data-act=privacy]')
+    await page.selectOption('#shareMode','client')
+    await page.click('#privacy summary')
+    await page.click('#centerFirst')
+    await page.click('#buildReport')
+    const reportCopy=JSON.parse(await page.inputValue('#fullReport'))
+    assert(reportCopy.masked>0&&!('lat' in reportCopy.rows[0]))
+    await page.fill('#zoneRadius','-7')
+    await page.click('#buildReport')
+    assert.equal(await page.isVisible('#readyReport'),false)
+    await page.click('#privacy [data-act=desk]')
+    await page.click('#present')
+    assert.equal(await page.isVisible('#nav'),false)
+    await page.click('#training summary')
+    for(const f of await page.locator('[data-ticket]').all())await f.selectOption({index:1})
+    await page.click('#ticket')
+    assert.match(await page.innerText('#ticketResult'),/A3.*1.11.20/)
+    await page.click('#pilot')
+    for(let i=1;i<=5;i++){
+      assert((await page.innerText('#lesson')).includes(i+'/5'))
+      await page.click('[data-answer="0"]')
+      if(!(await page.innerText('#lesson output')).startsWith('Верно'))await page.click('[data-answer="1"]')
+      await page.click('#later')
+    }
+    await page.fill('#lessonSearch','409')
+    assert.match(await page.innerText('#lesson'),/Ошибка 409/)
+    await page.click('#training details:nth-of-type(2) summary')
+    await page.fill('#custom','[["<img src=x>","Q","A","B","tip"]]')
+    await page.click('#runCustom')
+    assert.equal(await page.locator('#lesson img').count(),0)
+    await page.fill('#custom','[null]')
+    await page.click('#runCustom')
+    assert.match(await page.innerText('#customError'),/массив/)
+    assert.deepEqual(await page.evaluate(()=>calls),[])
+    await page.click('#training [data-act=home]')
+    assert(await page.isVisible('#nav'));await width()
+    await page.reload();await page.waitForSelector('#pins [data-act=log]')
+    await page.evaluate(()=>{models[0].name='Модель'.repeat(45);selected=models[0];home()})
+    await width()
+    await page.evaluate(()=>{go('training')})
+    assert.match(await page.innerText('#learned'),/Пройдено 5/)
+    await width();await shot('lesson')
+    assert.deepEqual(errors,[])
+    console.log('OK · compatibility, search, pinning, presets, read-only training, progress, untrusted courses')
+  }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1})

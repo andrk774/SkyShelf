@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const vm = require('node:vm')
+const html = fs.readFileSync(path.join(__dirname,'../docs/legacy.html'),'utf8')
+const source = html.match(/<script id="catalog">([\s\S]*?)<\/script>/)[1]
+const {models,find,service} = vm.runInNewContext(source+'\n;({models,find,service})',{})
+assert.equal(find('DJI PHANTOM')[0][0],'Phantom 1')
+assert.equal(find('P3A')[0][0],'Phantom 3 Advanced')
+assert.equal(find('фантом 3 про')[0][0],'Phantom 3 Professional')
+assert.equal(find('P2V+')[0][0],'Phantom 2 Vision+')
+assert.equal(find('P2V')[0][0],'Phantom 2 Vision')
+assert.equal(find('M2EA')[0][0],'Mavic 2 Enterprise Advanced')
+assert.equal(find('missing')[0],undefined)
+assert.equal(new Set(models.map(m=>m[1])).size,models.length)
+assert.equal(service(find('P4P v2')[0],'')[0],'31.10.2026')
+for(const m of models){
+ assert.match(m[1],/^[a-z0-9-]+$/)
+ for(const area of ['ru','us','cn','fr'])assert.equal(service(m,area),null)
+}
+assert.equal(service(models[0],''),null)
+console.log('OK · offline aliases, historical name and unconfirmed regions ·',models.length)

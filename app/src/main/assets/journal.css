@@ -1,0 +1,42 @@
+.jfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr));gap:8px;margin:8px 0}
+.jfields>*{min-width:0}
+.jfields label{display:block;color:var(--muted);font-size:13px}
+.jfields :is(select,input:not([type=checkbox]),textarea){width:100%;background:#f1f6f5;border:1px solid var(--line);margin:4px 0 0;color:var(--ink)}
+.jfields input[type=checkbox]{vertical-align:middle}
+.jfields textarea{font:inherit;padding:10px;border-radius:12px}
+:is(#log,#media) details{padding:10px 0;border-top:1px solid var(--line);margin-top:10px}
+:is(#log,#media) summary{color:var(--teal);font-weight:650;cursor:pointer;min-height:30px}
+.jline{justify-content:start;text-align:left;width:100%;gap:10px;margin-top:6px;background:white;overflow-wrap:anywhere}
+.jline canvas{width:24%;margin:0;border-radius:7px}
+.jline small{font-weight:400;margin:0}
+.jpreview{overflow:auto;max-height:260px;max-width:100%}
+.jpreview table{border-collapse:collapse;font-size:13px}
+.jpreview td,.jpreview th{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.jwarn{color:#98440a}
+.jthumb{display:flex;overflow-x:auto;gap:6px}
+.jthumb button{flex:none;padding:4px;display:block;font-size:12px}
+.jthumb canvas{width:94px;margin:0;border-radius:10px}
+#jcursor,#jrange,#jvideo{background:var(--soft);color:var(--ink);padding:10px;border-radius:10px;font-variant-numeric:tabular-nums}
+#jchart,#route{max-height:none}
+#original{touch-action:none;user-select:none}
+#photo.grid{outline:1px solid #789}
+.jpair{display:flex;position:relative;gap:6px}
+.jpair video{flex:1;min-width:0}
+#joverview{position:absolute;top:8px;right:8px;width:33%;max-height:35%;opacity:.84;pointer-events:none;border-radius:8px}
+#jsub{white-space:pre-line;text-align:center}
+#jsub:not(:empty){background:#102931;color:white;padding:8px;border-radius:10px}
+#jcomparePhoto{position:fixed;inset:0;z-index:10;background:var(--d);padding:14px;display:flex;flex-direction:column}
+#jcomparePhoto label{color:white}
+.jtwins{flex:1;display:flex;min-height:0}
+.jtwins div{flex:1;min-width:0;min-height:0;overflow:hidden}
+.jtwins img{width:100%;height:100%;object-fit:contain}
+@media(orientation:portrait){.jtwins{flex-direction:column}}
+#jplanner{overflow:hidden}
+#jplanner canvas[data-sp=map]{max-height:none;margin:0}
+#jplanner :is(input:not([type=checkbox]),select){border:1px solid var(--line)}
+#jplanner .sp-planner label{display:block}
+#jplanner .sp-planner input[type=checkbox]{display:inline-block}
+#jplanner #jrefmap{display:block;width:100%;height:auto;max-height:none;cursor:crosshair;touch-action:manipulation}
+#jplanner #jrefmap[hidden]{display:none}
+#jplanner :is(#jgeofile,#jpassport){width:100%;max-width:100%;font-size:13px}
+#jplanner [data-sp=map-title]{overflow-wrap:anywhere}

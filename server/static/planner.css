@@ -62,3 +62,19 @@
   .sp-layer{padding:12px}
   .sp-stage output{font-size:11px}
 }
+.sp-stage .sp-scale{
+  position:absolute;left:12px;bottom:50px;pointer-events:none;border:solid #fff;border-width:0 2px 2px;
+  color:#fff;background:#0d2026bf;text-align:center;font:12px system-ui;white-space:nowrap;padding:3px 0
+}
+.sp-planner [data-sp=drag-preview]{background:#fff1dc;padding:10px;border-radius:10px;overflow-wrap:anywhere}
+.sp-planner [data-sp=drag-preview] span{display:block;margin-bottom:5px}
+.sp-planner .sp-points span{font-size:12px;max-width:112px}
+.sp-planner .sp-tools{background:#f2f6f5;padding:12px;border-radius:10px}
+.sp-tools .sp-row label{flex:1 1 100px}
+.sp-tools input{display:block}
+.sp-tools summary{color:#006958;cursor:pointer;font-weight:600}
+.sp-miniatures{display:flex;max-width:100%;overflow:auto;gap:6px}
+.sp-miniatures button{flex:0 0 136px;display:block;padding:7px;overflow-wrap:anywhere}
+.sp-miniatures canvas{display:block;width:120px}
+.sp-planner .sp-twin,.sp-planner [data-sp=photo]{display:block;max-width:100%;background:#122f38;border-radius:12px;margin-top:6px}
+.sp-planner .sp-twin{width:100%}

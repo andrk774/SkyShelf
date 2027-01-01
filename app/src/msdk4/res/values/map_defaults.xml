@@ -1,0 +1,5 @@
+<resources>
+    <!-- SDK 4 defines these only in qualified folders, both with the same values. -->
+    <dimen name="offline_map_header_bar_title_size">14sp</dimen>
+    <dimen name="offline_map_manager_title_size">12sp</dimen>
+</resources>

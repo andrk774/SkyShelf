@@ -1,6 +1,15 @@
 plugins { id 'com.android.application' }
 
 def keyFor = { n -> providers.gradleProperty("DJI_KEY_" + n).orElse(providers.environmentVariable("DJI_KEY_" + n)).getOrElse('') }
+// Android and the Hub panel run the same offline planner.
+def plannerDir = layout.buildDirectory.dir("generated/planner")
+def plannerAssets = tasks.register("plannerAssets", Sync) {
+    from(rootProject.file("server/static")) { include "planner.js", "planner.css" }
+    into plannerDir
+    doFirst {
+        if (source.files.size() != 2) throw new GradleException("Missing SkyShelf planner assets")
+    }
+}
 android {
     namespace 'app.skyshelf'
     compileSdk 36
@@ -10,8 +19,10 @@ android {
         applicationId "app.skyshelf"
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.1.1'
+        versionCode 4
+        versionName '1.2.0'
+        def revision = providers.environmentVariable("GITHUB_SHA").getOrElse("")
+        resValue "string", "source_revision", revision ==~ /[0-9a-f]{40}/ ? revision.take(9) : "local"
     }
     flavorDimensions += "link"
     productFlavors {
@@ -30,7 +41,10 @@ android {
             ndk { abiFilters 'arm64-v8a' }
         }
     }
-    sourceSets { hub.java.srcDir 'src/offline/java' }
+    sourceSets {
+        hub.java.srcDir 'src/offline/java'
+        main.assets.srcDir(plannerDir)
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -44,6 +58,8 @@ android {
         resources.excludes += ['META-INF/rxjava.properties','META-INF/DEPENDENCIES','META-INF/INDEX.LIST']
     }
 }
+tasks.named("preBuild") { dependsOn plannerAssets }
+
 dependencies {
     msdk4Implementation 'androidx.appcompat:appcompat:1.6.1'
     msdk4Implementation 'androidx.constraintlayout:constraintlayout:2.1.4'

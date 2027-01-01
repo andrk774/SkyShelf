@@ -3,19 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; media-src blob:; connect-src 'self' wss:; base-uri 'none'; form-action 'none'">
 <title>SkyShelf</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="research.css">
+<link rel="stylesheet" href="planner.css">
+<link rel="stylesheet" href="journal.css">
+<link rel="stylesheet" href="equipment.css">
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="training.css">
 <script defer src="core.js"></script>
 <script defer src="app.js"></script>
 <script defer src="sync.js"></script>
+<script defer src="research.js"></script>
+<script defer src="planner.js"></script>
+<script defer src="journal.js"></script>
+<script defer src="equipment.js"></script>
+<script defer src="privacy.js"></script>
+<script defer src="desk.js"></script>
+<script defer src="training.js"></script>
 </head>
 <body>
 <header><div class="row wrap">
 <div class="brand"><svg width="27" height="26" viewBox="0 0 32 30" aria-hidden="true"><path fill="#67efc7" d="M0 20L16 0l16 20-16-8z"/><path fill="white" d="M3 28l13-11 13 11-13-4z"/></svg> SkyShelf</div>
 <button id="status" data-act="info">Автономно</button></div></header>
 <main class="wrap">
+<section id="research" hidden></section>
+<section id="equipment" hidden></section>
+<section id="training" hidden></section>
+<section id="privacy" hidden></section>
+<section id="desk" hidden></section>
 <section id="home">
+<div id="toolstrip" class="row"><button data-act="desk" class="text">⌕ Поиск и инструменты</button><small id="edition"></small></div>
+<div id="pins" class="actions"></div>
 <div class="hero">
 <div class="row"><span class="cap">МОЁ УСТРОЙСТВО</span><button class="glass" data-act="models">Сменить ⇄</button></div>
 <h1 id="model"></h1>
@@ -23,13 +43,14 @@
 <img src="drone.svg" alt="Иллюстрация квадрокоптера" width="360" height="152">
 <div class="row" id="connection"></div>
 </div>
+<div class="toolgrid"><button data-act="equipment">Моя техника</button><button data-act="research">Прошивки DJI</button><button data-act="training">Практикум</button></div>
 <div id="details"></div>
 <div id="live"></div>
 <div class="row"><h2>Перед вылетом</h2><button class="text" data-act="reset">Сбросить</button></div>
 <div class="panel" id="checklist"></div>
 </section>
 <section id="models" hidden>
-<h1>Модели</h1>
+<div class="row"><h1>Модели</h1><button data-act="research">Совместимость</button></div>
 <input id="search" type="search" placeholder="Название дрона или приложения" aria-label="Поиск модели">
 <div class="tabs" id="filters"></div>
 <div class="row"><b id="found"></b><button class="text" data-act="compare">Сравнить</button></div>
@@ -61,6 +82,7 @@
 <div id="mediaNote"></div>
 </section>
 <section id="updates" hidden>
+<button class="action" data-act="research">Лаборатория прошивок</button>
 <h1>Версии DJI</h1>
 <div class="panel">
 <b>Проверить файл Phantom 3</b>
@@ -93,6 +115,9 @@
 <div class="panel">
 <div class="row"><b id="hubAccount"></b><button data-hub="logout" class="text">Выйти</button></div>
 <small id="hubHost"></small>
+<label><input id="wifiQueue" type="checkbox"> Очередь полётов и автообновление только по Wi-Fi</label>
+<small id="hubStream" role="status"></small>
+<label><input type="checkbox" id="cacheLogout"> Очистить кеш WebView при выходе. Локальные записи останутся в профиле.</label>
 <button data-hub="panel">Открыть веб-панель</button>
 </div>
 <div class="tabs">
@@ -103,10 +128,10 @@
 </div>
 <div id="hubNotice" role="status" hidden></div>
 <div id="hubContent"></div>
-<small>Сеанс хранится в памяти до выхода или закрытия приложения. Координаты, журналы и файлы передаются только при явном обмене. Скачанные данные доступны на телефоне после выхода.</small>
+<small>Сеанс хранится в памяти до выхода или закрытия приложения. Координаты, журналы и файлы передаются только при явном обмене. Полученные полёты видны при повторном входе в тот же профиль.</small>
 </section>
 <section id="info" hidden>
-<h1>О приложении</h1>
+<h1>О приложении</h1><div class="actions"><button data-act="desk">Инструменты</button><button data-act="equipment">Моя техника</button></div><div id="compat"></div>
 <div id="version" class="panel"></div>
 <h2>Данные и доступ</h2>
 <div class="panel">

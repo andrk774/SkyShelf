@@ -4,10 +4,20 @@ const escapeHtml=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<'
 const e=escapeHtml
 const btn=(act,label,arg='',cls='',disabled=false)=>`<button data-act="${act}" data-id="${e(arg)}" class="${cls}" ${disabled?'disabled':''}>${e(label)}</button>`
 const tag=(label,warn=false)=>`<span class="tag ${warn?'warn':''}">${e(label)}</span>`
-const num=(v,n=0,unit='')=>Number.isFinite(v)?v.toFixed(n)+unit:'—'
+const num=(v,n=0,unit='')=>{
+  if(!Number.isFinite(v))return '—'
+  const convert=window.deskUnit?.(unit.trim())
+  return convert?(v*convert.factor).toFixed(n)+' '+convert.label:v.toFixed(n)+unit
+}
+const measureCard=(name,v,n=0,unit='м')=>{
+  const convert=window.deskUnit?.(unit)
+  return [name+', '+(convert?.label||unit),num(Number.isFinite(v)?v*(convert?.factor||1):null,n)]
+}
 const cards=items=>'<div class="stats">'+items.map(([name,v,warn])=>`<div class="${warn?'low':''}">${name}<b>${e(v)}</b></div>`).join('')+'</div>'
-const store=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true}catch(_){toast('Мало места. Экспортируйте журнал и удалите старые записи.');return false}}
-const read=(k,def)=>{try{return JSON.parse(localStorage.getItem(k))||def}catch(_){return def}}
+let logScope=''
+const scopedKey=key=>['tracks','draft','journalProfile','journalRoutes','journalPositions','journalEdits','journalClips','hubSuccess','hubTransfers','hubSkip','hubLabels'].includes(key)?logScope+key:key
+const store=(key,value)=>{try{localStorage.setItem(scopedKey(key),JSON.stringify(value));return true}catch(_){toast('Мало места. Экспортируйте журнал и удалите старые записи.');return false}}
+const read=(k,def)=>{try{return JSON.parse(localStorage.getItem(scopedKey(k)))||def}catch(_){return def}}
 const pages=[
  ['home','Обзор','M3 10l9-7 9 7v10H3z M9 20v-7h6v7'],
  ['models','Модели','M8 8l8 8M8 16l8-8 M8 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M8 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
@@ -23,30 +33,45 @@ let link={family:'—',status:'Автономная версия'}, lastHash=''
 const appPages={'DJI GO':'dji-go-3','DJI GO 4':'dji-go-4','DJI Fly':'dji-fly','DJI Mimo':'dji-mimo','DJI Pilot':'dji-pilot'}
 const checklist=['Проверьте корпус и пропеллеры','Снимите фиксатор подвеса','Проверьте батарею и карту памяти','Проверьте погоду и разрешения на полёт','Сверьте точку возврата в штатном приложении']
 function toast(t) {
+  window.deskNotice?.(t)
   $('toast').textContent=t; $('toast').hidden=false
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,4000)
 }
-function ask(text,fn) {
+function ask(text,fn,label) {
+  const ok=$('shade').querySelector('[data-act=yes]')
+  const destructive=/^(Удалить|Перенести|Снять бронь|Начать осмотр заново)/.test(text)
+  ok.textContent=label||(/^Удалить/.test(text)?'Удалить':/^Перенести/.test(text)?'В корзину':/^Открыть/.test(text)?'Открыть':'Продолжить')
+  ok.className=destructive?'danger':'action'
   confirmFn=fn; $('dialog').textContent=text; $('shade').hidden=false
   $('shade').querySelector('button').focus()
 }
 function go(where) {
   if(page==='hub' && where!=='hub')$('hubPassword').value=''
+  if(where!=='training')document.body.classList.remove('showcase')
+  window.deskVisit?.(where,page)
   page=where
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!==where)
   $('nav').innerHTML=pages.map(([p,name,path])=>`<button class="${p===where?'active':''}" data-act="${p}" aria-current="${p===where?'page':'false'}"><svg viewBox="0 0 24 24"><path d="${path}"/></svg>${name}</button>`).join('')
   const v=$('preview').querySelector('video')
   if(v && page!=='media')v.pause()
+  if(page==='media')window.refreshMediaFolder?.()
+  if(page==='media'&&media[fileIndex]&&!$('preview').hasChildNodes())showMedia(fileIndex)
+  if(page==='research')window.researchView()
+  if(page==='equipment')window.equipmentView()
+  if(page==='training')window.trainingView()
+  if(page==='privacy')PublicReport.open()
+  if(page==='desk')window.deskView()
   if(page==='home')home()
   if(page==='models')catalog()
   if(page==='log')journal()
   if(page==='updates')archive(selected.name)
   if(page==='info')info()
   if(page==='hub')window.hubView()
-  window.scrollTo(0,0)
+  window.scrollTo(0,where==='models'?window.deskListTop||0:0)
 }
-function info(){
-  $('version').innerHTML=`<b>SkyShelf 1.1.1 · ${link.family==='—'?(syncEnabled?'Hub':'Автономно'):'MSDK '+e(link.family)}</b>
+function info(refresh=true){
+  if(refresh)window.showCompatibility?.()
+  $('version').innerHTML=`<b>SkyShelf 1.2.0 · ${link.family==='—'?(syncEnabled?'Hub':'Автономно'):'MSDK '+e(link.family)}</b>
   <p>${e(link.family==='—'&&syncEnabled?'Сервер подключается по вашему выбору':link.status)}. Каталог содержит ${models.length} записей и ${products.length} разделов архива.</p>
   <p>Для связи с Phantom 3 используйте сборку SDK 4.18. Для Mini 3 и Mini 4 Pro нужна сборка SDK 5.21.0. Каждой нужен ключ DJI своего пакета.</p>
   ${syncEnabled?btn('hub','Мой сервер','','action'):''}
@@ -59,6 +84,7 @@ function home(){
   const launch=['DJI Fly','DJI GO 4','DJI GO'].includes(m.app)
   $('details').innerHTML=`<div class="panel"><b>Совместимость</b>
     <p>${e(m.note)}</p>
+    <details><summary>Что такое MSDK?</summary><p>SDK — набор средств разработки. MSDK — его мобильная версия. Для связи с устройством требуются подходящая сборка, ключ и поддерживаемый пульт.</p></details>
     <div class="actions">${launch?btn('dji','Открыть '+m.app,m.app):''}${btn('url','Источник DJI',m.url)}</div>
     ${appPages[m.app]?btn('url','Загрузить '+m.app+' с сайта DJI','https://www.dji.com/downloads/djiapp/'+appPages[m.app],'text'):''}
     </div>`
@@ -80,7 +106,8 @@ function dashboard(){
       ok?btn('connect','Подключить пульт','','action'):btn('log','Посмотреть демо','','action')
     $('live').innerHTML=signal?`<h2>Данные устройства</h2><div class="panel">
       <div class="row"><b>${e(link.model||'Подключено')}</b>${tag(link.recording?'● REC':'Связь есть')}</div>
-      <div id="metrics"></div>
+      <div id="metrics" aria-live="off"></div>
+      <button data-act="snapshot" class="text">Озвучить сводку</button><output id="spokenSummary" role="status"></output>
       <div class="actions">${btn('cmd','Фото','photo','',!link.camera||link.recording)}
       ${btn('cmd',link.recording?'Стоп':'Запись',link.recording?'stop':'record','',!link.camera)}</div>
       <div class="actions">${btn('cmd','По центру','center','',!link.gimbal)}${btn('cmd','Вниз','down','',!link.gimbal)}</div>
@@ -90,20 +117,31 @@ function dashboard(){
       'Телеметрия, камера и подвес требуют совместимой сборки с ключом DJI.'}</p>
       <div class="actions">${selected.sdk.split('+').filter(n=>n!=='—'&&n!==link.family).map(n=>btn('switch','Открыть SkyShelf SDK '+n,n)).join('')}</div>
       ${btn('info','Как подключиться' ,'','text')}</div>`
+    if(signal){
+      const disabled=[...$('live').querySelectorAll('[data-act=cmd]:disabled')]
+      if(disabled.length){
+        const reasons=disabled.map(b=>b.textContent+' · '+(['center','down'].includes(b.dataset.id)?'нужен доступный подвес':!link.camera?'нужна доступная камера':'сначала завершите запись видео'))
+        $('metrics').insertAdjacentHTML('afterend','<details><summary>ⓘ Почему кнопки недоступны?</summary>'+reasons.map(s=>'<p>'+e(s)+'</p>').join('')+'</details>')
+      }
+    }
     prev=state
   }
   if(signal){
-    $('metrics').innerHTML=cards([['АКБ, %',num(link.battery),link.battery<25],['Батарея, В',num(link.voltage,2)],['Нагрев, °C',num(link.temp,1)],['Высота, м',num(link.altitude,1)],['Скорость, м/с',num(link.speed,1)],['Спутники',num(link.satellites)],['Подвес, °',num(link.pitch)],['Камера',link.camera?'Есть':'—'],['Подвес',link.gimbal?'Есть':'—']])
+    $('metrics').innerHTML=cards([['АКБ, %',num(link.battery),Number.isFinite(link.battery)&&link.battery<25],['Батарея, В',num(link.voltage,2)],['Нагрев, °C',num(link.temp,1)],measureCard('Высота',link.altitude,1),measureCard('Скорость',link.speed,1,'м/с'),['Спутники',num(link.satellites)],['Подвес, °',num(link.pitch)],['Камера',link.camera?'Есть':'—'],['Подвес',link.gimbal?'Есть':'—']])
     const cell=Array.isArray(link.cells)?link.cells.filter(Number.isFinite):[]
     const motion=link.airborne===true?'В воздухе':link.airborne===false?'На земле':''
     const motors=link.motors===true?'Моторы включены':link.motors===false?'Моторы выключены':''
     $('instruments').innerHTML=[motion,motors,link.mode].filter(Boolean).map(x=>tag(x)).join('')+
-      cards([['Курс',num(link.heading,0,'°')],['До дома, м',num(link.homeDistance)],['Оценка, мин',num(link.remaining/60,1)]])+
+      cards([['Курс',num(link.heading,0,'°')],measureCard('До дома',link.homeDistance),['Оценка, мин',num(Number.isFinite(link.remaining)?link.remaining/60:null,1)]])+
       (link.firmware?'<p>Версия · '+e(link.firmware)+'</p>':'')+
       (Number.isFinite(link.cycles)?'<p>Счётчик разрядов · '+num(link.cycles)+'</p>':'')+
       (cell.length?'<p>Ячейки, В · '+cell.map(c=>num(c,3)).join(' / ')+'</p><small>Разница · '+num(1000*(Math.max(...cell)-Math.min(...cell)))+' мВ</small>':'')
     $('coords').innerHTML=Core.gps(link)?btn('map',num(link.lat,5)+', '+num(link.lon,5)+'','','text'):'<small>Координаты недоступны</small>'
   }
+}
+function openMap(lat,lon){
+  if(syncEnabled)Sky.maps(lat,lon)
+  else ask('Открыть карты и передать координаты внешнему приложению? Оно может использовать интернет.',()=>Sky.maps(lat,lon))
 }
 function catalog() {
   const q=Core.find(models,$('search').value,group,fav)
@@ -118,7 +156,7 @@ function catalog() {
       <button class="star" aria-label="Избранное, ${e(m.name)}" aria-pressed="${fav.includes(m.name)}" data-act="star" data-id="${i}">${fav.includes(m.name)?'★':'☆'}</button></div>
       ${tag(m.sdk==='—'?'SDK не подтверждён':'MSDK '+m.sdk,m.sdk==='—')}${m.app!=='—'?tag(m.app):''}
       <p>${e(m.note)}</p>${compare?btn('pair',pair.includes(i)?'Убрать':'Сравнить',i,'action'):btn('select',m===selected?'К обзору':'Выбрать',i,'action')}</div>`
-  }).join('')||'<div class="panel">Ничего не найдено. Измените фильтр или запрос.</div>'
+  }).join('')||'<div class="panel">Ничего не найдено. Измените фильтр или запрос.<button data-act="clearSearch">Сбросить поиск</button></div>'
 }
 function archive(name) {
   const q=Core.simple($('product').value)
@@ -156,33 +194,16 @@ function begin(){
   if(record){stop();return}
   if(!link.connected){toast('Сначала подключите устройство');return}
   if(historyRows.length>=20){toast('Освободите место в журнале. Лимит — 20 записей.');return}
-  record={name:link.model||'Устройство DJI',rows:[]}
-  viewing=-1;sample();dashboard();journal()
+  Journal.beginTrack()
 }
-function sample(){
-  if(!record||!link.connected)return
-  const now=Date.now(),rows=record.rows
-  if(rows.length && now-rows[rows.length-1][0]<950)return
-  rows.push(Core.point(link,now))
-  if(rows.length%10===0&&!store('draft',record)){stop();return}
-  if(rows.length>=3600){stop();return}
-  if(page==='log')summary(record)
-}
-function stop(){
-  if(!record)return
-  const track=record
-  record=null
-  localStorage.removeItem('draft')
-  historyRows.unshift(track)
-  if(store('tracks',historyRows))toast('Запись сохранена на телефоне')
-  else toast('Журнал заполнен. Экспортируйте запись до закрытия приложения.')
-  viewing=0
-  if(page==='log')journal()
-  if(page==='home')dashboard()
-}
-function plot(rows,c=$('route')){
+function sample(){Journal.sample()}
+function stop(reason){Journal.stop(reason)}
+function plot(rows,c=$('route'),opt={}){
   const ctx=c.getContext('2d')
   const valid=rows.filter(r=>r[1]!=null)
+  c.setAttribute('aria-label','Маршрут · точек с координатами '+valid.length+' из '+rows.length+' · скачков '+(opt.jumps?.length||0))
+  c.setAttribute('role','img')
+  const palette=window.chartPalette?.()
   ctx.fillStyle='#102931';ctx.fillRect(0,0,720,322)
   ctx.strokeStyle='#23434a';ctx.lineWidth=1
   ctx.beginPath()
@@ -197,68 +218,40 @@ function plot(rows,c=$('route')){
   const k=Math.min(610/(w||1e-9),232/(h||1e-9))
   const mx=Math.min(...x)+w/2,my=Math.min(...y)+h/2
   const coords=xy.map(p=>p&&[360+(p[0]-mx)*k,161+(p[1]-my)*k])
-  ctx.strokeStyle='#58e6ba';ctx.lineWidth=5;ctx.beginPath()
-  coords.forEach((p,i)=>{ if(p){ if(!coords[i-1])ctx.moveTo(...p);else ctx.lineTo(...p) } })
-  ctx.stroke()
+  c.coords=coords
+  const jumps=new Set(opt.jumps)
+  coords.forEach((p,i)=>{
+    if(!p||!coords[i-1]||opt.br?.has(i)||(opt.br&&rows[i][0]-rows[i-1][0]>5000))return
+    const speed=rows[i][4]
+    ctx.strokeStyle=jumps.has(i)?'#ff7878':!opt.speeds?'#58e6ba':speed==null?'#96a2a6':speed<2?'#6bbaff':speed<8?'#58e6ba':'#ffe075'
+    if(palette){
+      const kind=jumps.has(i)?3:!opt.speeds?1:speed==null?4:speed<2?0:speed<8?1:2
+      ctx.strokeStyle=palette[kind]
+      ctx.setLineDash([[8,4],[],[2,3],[10,3,2,3],[3,6]][kind])
+    }
+    ctx.beginPath();ctx.lineWidth=5;ctx.moveTo(...coords[i-1]);ctx.lineTo(...p);ctx.stroke()
+  })
+  ctx.setLineDash([])
   const ok=coords.filter(Boolean)
-  for (const [p,r,color] of [[ok[0],12,'#fff'],[ok[ok.length-1],8,'#ffae61']]) {
+  for (const [p,r,color] of [[ok[0],12,'#fff'],[opt.at==null?ok[ok.length-1]:coords[opt.at],10,'#ffae61']]) {
+    if(!p)continue
     ctx.beginPath();ctx.arc(p[0],p[1],r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()
   }
   ctx.fillStyle='#b5dbd8';ctx.font='21px sans-serif';ctx.fillText('С ↑',22,36)
 }
 function current(){return record||historyRows[viewing]||demo}
-function summary(t,count=t.rows.length){
-  const rows=t.rows.slice(0,count),st=Core.stats(rows),last=rows[rows.length-1]
-  $('summary').innerHTML=cards([['Время, с',num(st.duration)],['Трек, м',num(st.meters)],['Пик, м',num(st.alt,1)],
-     ['Скорость max',num(st.speed,1,' м/с')],['Точек',rows.length],['АКБ в конце',num(last&&last[5],0,'%')]])
-  plot(rows)
-}
-function journal(){
-  const t=current(),mock=t===demo
-  const has=t.rows.some(p=>p[1]!=null)
-  $('tracking').innerHTML=`<div class="panel">
-    ${tag(record?'Идёт запись':mock?'Демо · вымышленные данные':'Сохранено на телефоне',mock)}
-    <h3>${e(t.name)}</h3><canvas id="route" width="720" height="322"></canvas>
-    <small>Схема пути · белая точка — старт, оранжевая — последняя позиция</small>
-    ${record||t.rows.length<2?'':'<label>Путь во времени <input type="range" id="seek" min="1" max="'+t.rows.length+'" value="'+t.rows.length+'"></label>'}
-    <div id="summary"></div>
-    ${mock?'':`<div class="actions">${btn('export','CSV','csv')}${btn('export','GPX','gpx','',!has)}${btn('lastmap','Карта','','',!has)}</div>`}
-    ${!record&&!mock?btn('remove','Удалить запись',viewing,'text'):''}
-    ${link.connected||record?btn('track',record?'Завершить запись':'Начать запись','','action'):''}
-    <small>Запись с пульта работает при открытом приложении. При сворачивании или разрыве связи она завершается. Экспорт может содержать координаты.</small>
-    </div>`
-  summary(t)
-  if($('seek'))$('seek').oninput=ev=>summary(t,Number(ev.target.value))
-  $('tracks').innerHTML=record?'':`<h2>Мои записи · ${historyRows.length}</h2>`+
-    historyRows.map((r,i)=>btn('show',r.name+' · '+new Date(r.rows[0][0]).toLocaleString('ru-RU'),i,'action')).join('')+
-    btn('import','Импорт CSV SkyShelf')+
-    (!mock?btn('show','Учебный пример',-1,'text'):'')+
-    (!historyRows.length?'<p>Сюда попадут записи телеметрии SkyShelf. Импорт закрытых журналов DJI не поддерживается.</p>':'')
-}
+function summary(t){Journal.summary(t)}
+function journal(){Journal.render()}
 let media=[],fileIndex=-1,image=null,angle=0
-function restore(){
-  angle=0
-  ;['brightness','contrast','saturate'].forEach(k=>$(k).value=100)
-  draw()
-}
-function draw(){
-  const canvas=$('photo')
-  if(!canvas||!image)return
-  const scale=Math.min(1,2560/Math.max(image.naturalWidth,image.naturalHeight))
-  const w=Math.round(image.naturalWidth*scale),h=Math.round(image.naturalHeight*scale)
-  canvas.width=angle%2?h:w; canvas.height=angle%2?w:h
-  const ctx=canvas.getContext('2d')
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
-  ctx.translate(canvas.width/2,canvas.height/2);ctx.rotate(angle*Math.PI/2)
-  ctx.filter=['brightness','contrast','saturate'].map(k=>k+'('+$(k).value+'%)').join(' ')
-  ctx.drawImage(image,-w/2,-h/2,w,h)
-}
+function restore(){Journal.applyEdit();Journal.drawPhoto()}
+function draw(){Journal.drawPhoto()}
 function showMedia(i){
   const f=media[i]
+  $('preview').querySelector('video')?.pause()
   fileIndex=i;image=null
   $('edit').hidden=true
   $('album').innerHTML=media.map((v,j)=>btn('file',(j+1)+(v.video?' · Видео':' · Фото'),j,i===j?'active':'')).join('')
-  $('preview').innerHTML=`<small>${e(f.name)}</small>`
+  $('preview').innerHTML=`<details class="filename"><summary>${e(f.name)}</summary><p>${e(f.name)}</p></details>`
   if(f.video){
     const v=document.createElement('video')
     v.controls=true;v.playsInline=true;v.src=f.url;v.preload='metadata'
@@ -266,7 +259,7 @@ function showMedia(i){
     v.onloadedmetadata=()=>{
       if(!v.isConnected||!Number.isFinite(v.duration))return
       $('preview').insertAdjacentHTML('beforeend',`<div class="actions">${btn('mark','Начало','start')}${btn('mark','Конец','end')}</div><p id="times"></p>${btn('clip','Экспорт MP4','','action')}<small>Выберите момент на шкале и нажмите «Начало» или «Конец». Начало копии будет с ближайшего предыдущего ключевого кадра.</small>`)
-      v.first=0;v.last=v.duration;times(v)
+      v.first=0;v.last=v.duration;Journal.timeline(v,f)
     }
     $('preview').appendChild(v)
   }else{
@@ -274,27 +267,21 @@ function showMedia(i){
     img.onload=()=>{
       if(!media[i]||f!==media[i]||i!==fileIndex)return
       image=img; $('edit').hidden=false; $('preview').insertAdjacentHTML('beforeend','<canvas id="photo"></canvas>')
-      restore()
+      Journal.photo(f)
     }
     img.onerror=()=>toast('Не удалось прочитать фото')
     img.src=f.url
   }
 }
-function times(v){$('times').textContent=num(v.first,2)+' — '+num(v.last,2)+' с'}
 $('pick').onchange=ev=>{
   const files=Array.from(ev.target.files).slice(0,12)
   if(!files.length)return
   media.forEach(f=>URL.revokeObjectURL(f.url))
-  media=files.map(f=>({name:f.name,url:URL.createObjectURL(f),video:f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name)}))
-  showMedia(0)
+  media=files.map(f=>({file:f,name:f.name,url:URL.createObjectURL(f),video:f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name)}))
+  Journal.preparePhotos(media).catch(()=>toast('Не удалось открыть подборку'))
 }
 $('edit').oninput=draw
-function savePhoto(){
-  const value=$('photo').toDataURL('image/jpeg',.91).split(',')[1]
-  if(!value||value.length>12582912)toast('Слишком большой снимок')
-  else Sky.save('jpg',value)
-}
-
+function savePhoto(){Journal.saveImage('jpg')}
 
 $('search').oninput=catalog
 $('product').oninput=()=>archive('')
@@ -304,17 +291,26 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-act]')
   if(!b||b.disabled||!loaded)return
   const a=b.dataset.act,id=b.dataset.id,i=Number(id)
-  if(pages.some(p=>p[0]===a)||a==='info'){go(a);return}
+  if(pages.some(p=>p[0]===a)||['info','research','training','equipment','desk','privacy'].includes(a)){go(a);return}
   switch(a){
     case 'switch':Sky.companion(id,selected.name);break
-    case 'import':Sky.importTrack();break
+    case 'import':$('jfile').click();break
     case 'connect': Sky.connect();break
     case 'cmd': if(link.connected)Sky.command(id);break
     case 'video': if(link.connected)Sky.video();break
     case 'dji': Sky.launchDJI(id);break
-    case 'url': Sky.open(id);break
+    case 'url':
+      if(!syncEnabled)ask('Открыть сайт '+new URL(id).hostname+' во внешнем браузере? Для этого может потребоваться интернет.',()=>Sky.open(id),'Открыть')
+      else Sky.open(id)
+      break
     case 'verify': Sky.firmware();break
     case 'reset': check=[];checks();break
+    case 'snapshot':{
+      const summary=[...$('metrics').querySelectorAll('.stats>div')].map(n=>n.firstChild.textContent+' '+n.lastChild.textContent)
+      $('spokenSummary').textContent='На '+new Date().toLocaleTimeString('ru-RU')+' · '+summary.join(' · ')
+      break
+    }
+    case 'clearSearch':group='Все';$('search').value='';catalog();$('search').focus();break
     case 'filter': group=id;catalog();break
     case 'star': {
       const name=models[i].name
@@ -331,28 +327,41 @@ document.addEventListener('click',ev=>{
       selected=models[i];check=[];prev='';store('selected',selected.name)
       $('product').value=''
       go('home');break
-    case 'map':if(Core.gps(link))Sky.maps(link.lat,link.lon);break
+    case 'map':if(Core.gps(link))openMap(link.lat,link.lon);break
     case 'lastmap':{
       const point=current().rows.slice().reverse().find(p=>p[1]!=null)
-      if(point)Sky.maps(point[1],point[2]);break
+      if(point)openMap(point[1],point[2]);break
     }
     case 'track':begin();break
     case 'export':{
       const t=current()
-      if(t!==demo)Sky.save(id, id==='csv'?Core.csv(t.rows):Core.gpx(t.rows))
+      if(t!==demo)Journal.exportTrack(t,id)
       break
     }
-    case 'show':viewing=i;journal();window.scrollTo(0,0);break
+    case 'show':{
+      const top=$('tracks').scrollTop,filter=$('jfilters')
+      const values=filter?[...filter.querySelectorAll('input,select')].map(f=>[f.id,f.value,f.checked]):[]
+      window.deskRemember?.(historyRows[i]);viewing=i;journal()
+      if(filter&&$('jfilters')){
+        $('jfilters').open=filter.open
+        for(const [key,v,checked] of values){
+          $(key).value=v
+          if($(key).type==='checkbox')$(key).checked=checked
+        }
+        $('jfilters').dispatchEvent(new Event('input'))
+        $('tracks').scrollTop=top
+      }
+      window.scrollTo(0,0);break
+    }
     case 'remove':
-      ask('Удалить выбранную запись с телефона?',()=>{
-        historyRows.splice(i,1);store('tracks',historyRows);viewing=-1;journal()
-      });break
+      ask('Перенести «'+(historyRows[i]?.name||'Без названия')+'» в корзину?',()=>Journal.remove(i));break
     case 'purge':
       if(syncEnabled && window.hasHubSession()){toast('Сначала выйдите из учётной записи сервера');break}
-      ask('Удалить журнал, избранное и настройки SkyShelf? Файлы экспорта сохранятся.',()=>{
-      record=null;localStorage.clear();location.reload()
+      window.deskPurge(()=>{
+        if(syncEnabled&&window.hasHubSession())return toast('Сначала выйдите из учётной записи сервера')
+        Promise.resolve(window.Journal?.purge?.()).then(()=>{Sky.forgetMediaFolder?.();localStorage.clear();location.reload()}).catch(()=>toast('Не удалось очистить архив'))
     });break
-    case 'yes':$('shade').hidden=true;confirmFn();confirmFn=null;break
+    case 'yes':{const apply=confirmFn;confirmFn=null;$('shade').hidden=true;apply?.();break}
     case 'cancel':$('shade').hidden=true;confirmFn=null;break
     case 'file':showMedia(i);break
     case 'jpeg':savePhoto();break
@@ -360,14 +369,14 @@ document.addEventListener('click',ev=>{
     case 'restore':restore();break
     case 'mark':{
       const v=$('preview').querySelector('video')
-      if(id==='start')v.first=v.currentTime;else v.last=v.currentTime
-      times(v);break
+      v.setBounds(id==='start'?v.currentTime:v.first,id==='end'?v.currentTime:v.last);break
     }
     case 'clip':{
       const v=$('preview').querySelector('video')
       if(v.last<=v.first){toast('Конец должен быть позже начала');break}
       v.pause()
-      Sky.clip(fileIndex,Math.round(v.first*1000),Math.round(v.last*1000))
+      if(typeof Sky.clipAudio==='function')Sky.clipAudio(fileIndex,Math.round(v.first*1000),Math.round(v.last*1000),+$('jsound').value)
+      else Sky.clip(fileIndex,Math.round(v.first*1000),Math.round(v.last*1000))
       break
     }
   }
@@ -379,13 +388,11 @@ window.useModel=name=>{
 window.readTrack=text=>{
   if(record||historyRows.length>=20){toast('Нет места для новой записи');return}
   try{
-    const data={name:'Импорт SkyShelf',rows:Core.parseCsv(text)}
-    const all=[data,...historyRows]
-    if(!store('tracks',all))return
-    historyRows=all;viewing=0;go('log')
+    const data={name:'Импорт SkyShelf',source:'CSV',rows:Core.parseCsv(text)}
+    if(Journal.add(data))go('log')
   }catch(_){toast('Файл не соответствует CSV SkyShelf')}
 }
-window.pauseSky=()=>{if(record)stop()}
+window.pauseSky=()=>{if(record)stop('Приложение свёрнуто')}
 window.backSky=()=>{
   if(!$('shade').hidden){$('shade').hidden=true;confirmFn=null}
   else if(page!=='home')go('home')
@@ -394,21 +401,28 @@ window.backSky=()=>{
 window.onSky=data=>{
   const changed=!!link.connected!==!!data.connected
   const newModel=link.model!==data.model
+  const oldLink=link
   link=data
+  window.equipmentUpdate?.(data,oldLink)
   if(!loaded)return
-  if(record&&(!link.connected||newModel))stop()
+  if(record&&(!link.connected||newModel))stop(link.connected?'Смена модели':'Обрыв связи')
   if(link.connected && newModel && link.model){
     const match=models.find(m=>Core.simple(m.name)===Core.simple(link.model))
     if(match && match!==selected) {
       selected=match;check=[];prev=''
       store('selected',match.name)
-      if(page==='home')home()
+      if(page==='research')window.researchView()
+  if(page==='equipment')window.equipmentView()
+  if(page==='training')window.trainingView()
+  if(page==='privacy')PublicReport.open()
+  if(page==='desk')window.deskView()
+  if(page==='home')home()
     }
   }
   $('status').textContent=link.connected?'На связи':link.family==='—'?(syncEnabled?'Hub':'Автономно'):'SDK '+link.family
   $('status').classList.toggle('ok',!!link.connected)
   if(page==='home')dashboard()
-  if(page==='info')info()
+  if(page==='info')info(false)
   if(page==='log'&&changed)journal()
   if(record)sample()
 }
@@ -416,10 +430,9 @@ Promise.all(['models','updates','firmware'].map(name=>fetch(name+'.json').then(r
   ;[models,products,firmware]=result
   const initial=Sky.model()||read('selected',Sky.family()==='5'?'DJI Mini 4 Pro':'DJI Phantom 3 Advanced')
   selected=models.find(m=>m.name===initial)||models[0]
-  const draft=read('draft',null)
-  if(draft&&draft.rows.length) {
-    historyRows.unshift(draft)
-    if(store('tracks',historyRows))localStorage.removeItem('draft')
+  const beginView=()=>{
+    loaded=true;go(window.startSection||window.startShortcut?.()||window.deskInitial?.()||'home');window.onSky(link)
   }
-  loaded=true;go('home');window.onSky(link)
+  if(window.deskView)beginView()
+  else document.addEventListener('DOMContentLoaded',beginView,{once:true})
 }).catch(()=>{$('model').textContent='Ошибка загрузки каталога. Перезапустите приложение.'})

@@ -1,0 +1,19 @@
+{
+  "bytes": {
+    "APK": 2452,
+    "DEX": 44131,
+    "META-INF": 100,
+    "assets": 198977,
+    "res": 633
+  },
+  "compat_sha256": {},
+  "dji": null,
+  "exported": [
+    "activity app.skyshelf.MainActivity"
+  ],
+  "libraries": [],
+  "permissions": [
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.INTERNET"
+  ]
+}

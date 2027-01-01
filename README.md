@@ -1,4 +1,14 @@
-# SkyShelf 1.1.1
+# SkyShelf 1.2.0 · в разработке
+
+В рабочей версии добавлены [лаборатория прошивок](docs/research.md), [карточки техники](docs/equipment.md), [локальное планирование и журнал](docs/journal.md), [практикум без оборудования](docs/training.md), [настройки интерфейса](docs/usability.md) и [диагностика сервера](docs/deployment.md). [Ход проверки 875 задач](docs/progress-875.csv) относится к исходникам этой версии. [Результаты и ограничения проверок](docs/verification-1.2.md) относятся к локальной сборке. Ссылки на установку ниже ведут на предыдущий опубликованный выпуск.
+
+### Инструменты для компьютера
+
+- [Вход с ключом доступа](docs/passkeys.md) · [проверка телеметрии без серийных номеров](docs/telemetry-review.md) · [рецензирование](docs/research-review.md).
+- [Прежние названия и обслуживание DJI](docs/legacy.html) · откройте скачанную страницу в браузере.
+- [Импорт папки CSV и каталог контрольных сумм](docs/flight-import.md) · [резервная копия архива](docs/replica.md) · [объектное хранилище](docs/object-store.md).
+- [Разбор звука и кадров видео](docs/clip-review.md) · [панорама, серия экспозиций и стабилизация](docs/photo-lab.md).
+- [Проверка сборки и зависимостей](docs/preflight.md) · [визуальные тесты](docs/visual-review.md).
 
 [![Сборки Android](https://github.com/andrk774/SkyShelf/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/andrk774/SkyShelf/actions/workflows/android.yml)
 [![Проверка сервера в Docker](https://github.com/andrk774/SkyShelf/actions/workflows/server.yml/badge.svg?branch=main)](https://github.com/andrk774/SkyShelf/actions/workflows/server.yml)

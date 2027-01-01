@@ -27,8 +27,14 @@ const b=flight('<img src=x>',[[456,11,12,1,2,82,11.2,13.7,5,-10]])
       window.exports=[]
       window.server=[b]
       window.expire=false
+      window.wifi=true
+      window.WebSocket=class{
+        constructor(url){this.url=url;window.channel=this;setTimeout(()=>this.onopen?.(),5)}
+        send(s){window.packet=JSON.parse(s);this.onmessage({data:JSON.stringify({type:'ready'})})}
+        close(){this.onclose?.()}
+      }
       window.Sky={
-        family:()=>'—',model:()=>null,canSync:()=>true,
+        family:()=>'—',model:()=>null,canSync:()=>true,wifiActive:()=>window.wifi,
         save:(type,data)=>window.exports.push({type,data}),
         panel:address=>window.calls.push(address),
         sync:(op,json)=>{
@@ -36,14 +42,24 @@ const b=flight('<img src=x>',[[456,11,12,1,2,82,11.2,13.7,5,-10]])
           window.calls.push(op)
           let data
           switch(op){
-            case 'login':data={username:p.username,origin:p.origin};break
+            case 'login':data={username:p.username,origin:p.origin,events:!!window.receive};break
+            case 'socketTicket':data={ticket:'s'.repeat(42)};break
             case 'flights':data=window.server;break
             case 'push':
               if(JSON.stringify(p.rows)!==JSON.stringify(a.rows))throw Error('wrong flight')
               window.server.push(a);data=a;break
+            case 'edit':{
+              const item=window.server.find(f=>f.id===p.id)
+              if(item.revision!==p.revision)throw Error('stale revision')
+              Object.assign(item,{name:p.name,note:p.note,revision:p.revision+1})
+              data=item
+              break
+            }
             case 'pull':data=window.server.find(t=>t.id===p.id);break
             case 'routes':data=[{name:'<b>Маршрут</b>',points:[{lat:10,lon:12},{lat:20,lon:13}]}];break
-            case 'files':data=[{name:'<img src=x>.jpg',kind:'media',size:2000}];break
+            case 'saveSettings':window.shared=JSON.parse(json);data={saved:Object.keys(p)};break
+            case 'preferences':data=window.shared;break
+            case 'files':data={items:[{name:p.after?'part2.jpg':'<img src=x>.jpg',kind:'media',size:2000}],after:p.after?null:'next'};break
             case 'upload':case 'download':case 'logout':data=true;break
             default:throw Error('unexpected operation')
           }
@@ -72,33 +88,96 @@ const b=flight('<img src=x>',[[456,11,12,1,2,82,11.2,13.7,5,-10]])
       assert(!await page.evaluate(()=>JSON.stringify(localStorage).includes('test value')))
     }
     await login()
+    assert.equal(await page.locator('[data-hub="push"]').count(),0)
+    await page.locator('#hubContent summary').first().click()
+    await click('importGuest')
     await width();await shot('hub-sync')
     assert.equal(await page.locator('#hubContent img').count(),0)
     assert.equal(await page.locator('[data-hub="push"]').count(),1)
     assert.equal(await page.locator('[data-hub="pull"]').count(),1)
     await click('merge');await click('cancel')
     assert.deepEqual(await page.evaluate(()=>window.calls),['login','flights'])
+    await click('merge')
+    await page.uncheck('[data-choice="pull"]')
+    await click('queue');await click('resume')
+    assert(!await page.isChecked('[data-choice="pull"]'))
+    await page.check('#wifiQueue')
+    await page.evaluate(()=>{window.wifi=false})
+    await click('approve')
+    assert.match(await page.textContent('#hubNotice'),/Wi-Fi/)
+    assert(!await page.evaluate(()=>window.calls.includes('push')))
+    assert.equal(await page.evaluate(()=>read('hubTransfers',[]).length),1)
+    await page.evaluate(()=>{window.wifi=true})
+    await click('resume');await click('approve')
+    assert.equal(await page.evaluate(()=>historyRows.length),1)
+    assert.equal(await page.evaluate(()=>read('hubTransfers',null).length),0)
+    assert(await page.evaluate(()=>read('hubSuccess',null)>0))
     await click('merge');await click('approve')
-    assert.equal(await page.locator('[data-hub="merge"]').count(),0)
+    assert.equal(await page.locator('[data-hub="merge"]').count(),0,await page.innerText('#hub'))
     assert.equal(await page.evaluate(()=>window.server.length),2)
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.tracks).length),2)
+    assert.equal(await page.evaluate(()=>historyRows.length),2)
     await click('refresh')
     assert.equal(await page.locator('[data-hub="merge"]').count(),0)
+    await page.evaluate(()=>{
+      Object.assign(window.server[0],{name:'Другое название',note:'Заметка сервера',revision:1})
+      Object.assign(historyRows[0],{note:'Личное',shared:'Полевое наблюдение'})
+    })
+    await click('refresh')
+    await page.selectOption('[data-field=note]','phone')
+    await click('resolve')
+    assert.equal(await page.evaluate(()=>historyRows[0].name),'Другое название')
+    assert.equal(await page.evaluate(()=>window.server[0].note),'Полевое наблюдение')
+    assert.equal(await page.evaluate(()=>historyRows[0].note),'Личное')
+    assert.equal(await page.locator('[data-diff]').count(),0)
+    await page.locator('#transferOptions summary').click()
+    await click('saveSettings')
+    assert.match(await page.textContent('#hubNotice'),/отметьте/)
+    await page.evaluate(()=>{fav=[models[0].name]})
+    await page.check('#sendStars')
+    await click('saveSettings')
+    assert.deepEqual(await page.evaluate(()=>Object.keys(window.shared)),['stars'])
+    await page.evaluate(()=>{fav=[];window.shared.imperial=true})
+    await click('loadSettings')
+    assert(await page.evaluate(()=>fav[0]===models[0].name&&!read('appearance',{}).imperial))
     await click('routes');await click('route');await click('routeExport')
     const route=await page.evaluate(()=>window.exports[0])
     assert.equal(route.type,'gpx')
     assert.match(route.data,/<rtept lat="20" lon="13"/)
-    await click('files');await click('media');await click('firmware');await click('download')
+    await click('files');await click('moreFiles')
+    assert.match(await page.textContent('#hubContent'),/part2.jpg/)
+    await click('media');await click('firmware');await click('download')
     assert.equal(await page.locator('#hubContent img').count(),0)
     await width()
     await click('logout')
     assert(await page.isVisible('#hubLogin'))
+    assert.equal(await page.evaluate(()=>historyRows.length),1)
+    await page.fill('#hubName','other')
+    await page.fill('#hubPassword','test value')
+    await click('login')
+    assert.equal(await page.evaluate(()=>historyRows.length),0)
+    assert.equal(await page.evaluate(()=>read('hubSuccess',null)),null)
+    await click('logout')
+    await page.evaluate(()=>{window.receive=true})
     await login()
+    assert.equal(await page.evaluate(()=>historyRows.length),2)
+    await page.waitForFunction(()=>window.packet&&document.getElementById('hubStream').textContent.includes('включены'))
+    assert.equal(await page.evaluate(()=>window.channel.url),'wss://sky.example/api/events')
+    assert.deepEqual(await page.evaluate(()=>Object.keys(window.packet)),['ticket'])
+    await page.evaluate(()=>{
+      window.server.push({id:'remote',name:'Видео с ПК',started_ms:1})
+      channel.onmessage({data:JSON.stringify({type:'changed',resource:'flights'})})
+    })
+    await page.waitForFunction(()=>document.getElementById('hubContent').innerText.includes('Видео с ПК'))
+    await page.evaluate(()=>{
+      window.server.pop()
+      channel.close()
+    })
+    await page.waitForFunction(()=>window.calls.filter(a=>a==='socketTicket').length>=2&&!document.getElementById('hubContent').innerText.includes('Видео с ПК'),null,{timeout:25000})
     await page.evaluate(()=>{window.expire=true})
     await click('refresh')
     assert(await page.isVisible('#hubLogin'))
     assert.match(await page.textContent('#hubNotice'),/Войдите снова/)
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.tracks).length),2)
+    assert.equal(await page.evaluate(()=>historyRows.length),1)
     assert.deepEqual(errors,[])
     console.log('Android Hub UI OK · explicit login, bidirectional merge, same-time distinct flights, no duplicates, GPX routes, file actions, session expiration, logout')
   }finally{await browser.close()}

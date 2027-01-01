@@ -33,6 +33,23 @@ class AlignmentTest(unittest.TestCase):
             self.assertEqual(result.returncode, status, result.stdout + result.stderr)
             return result.stdout + result.stderr
 
+    def test_bundle_splits(self):
+        with tempfile.TemporaryDirectory() as work:
+            base = Path(work)/'base.apk'
+            arm = Path(work)/'arm.apk'
+            bundle = Path(work)/'app.apks'
+            with ZipFile(base,'w') as z:
+                z.writestr('classes.dex',b'fixture')
+            with ZipFile(arm,'w') as z:
+                z.writestr(V4,elf(4096))
+            with ZipFile(bundle,'w') as z:
+                z.write(base,'splits/base.apk')
+                z.write(arm,'splits/arm64.apk')
+            for args,code in [([],0),(['--strict'],1)]:
+                p=subprocess.run([sys.executable,CHECK,'--flavor','msdk4',*args,bundle],capture_output=True)
+                self.assertEqual(p.returncode,code)
+                self.assertIn(b'splits/arm64.apk',p.stdout)
+
     def test_report_and_strict(self):
         files = {V4: elf(65536, 4096)}
         self.assertIn("libFR.so", self.check(files))

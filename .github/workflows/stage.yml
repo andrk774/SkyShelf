@@ -48,6 +48,15 @@ jobs:
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,targetCommitish,assets |
             jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" \
               '.tagName==$tag and .isDraft and .targetCommitish==$sha and (.assets|length)==0'
+          # Preserve manual release notes. Only append to the verified draft above.
+          notes="$RUNNER_TEMP/draft-notes.md"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' > "$notes"
+          if ! grep -Fq "<!-- skyshelf-coverage:$GITHUB_SHA -->" "$notes"; then
+            printf '\n<!-- skyshelf-coverage:%s -->\n' "$GITHUB_SHA" >> "$notes"
+            python3 tools/preflight.py notes --brief >> "$notes"
+            test "$(wc -c < "$notes")" -lt 125000
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"
+          fi
           cd .work/stage/public
           gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
             "SkyShelf-$version-hub.apk" "SkyShelf-$version-offline.apk" \

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>SkyShelf · Архив названий DJI</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0a1823;color:#edf4ff;font:16px/1.52 system-ui,sans-serif;margin:0}
+main{max-width:1080px;margin:auto;padding:clamp(18px,4vw,48px)}
+h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em;line-height:1.08;margin:.65em 0 .3em}
+h2{font-size:21px;margin:0}
+p{margin:8px 0;color:#c6d6e7;max-width:78ch}
+b,a{color:#83e9ce}
+a{text-underline-offset:4px;display:inline-block;padding:8px 0;margin-right:16px}
+form{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin:26px 0 12px}
+input,select{display:block;width:100%;border:1px solid #648497;background:#102739;border-radius:11px;padding:13px;color:inherit;font:inherit;margin-top:6px}
+:focus-visible{outline:3px solid #fdc67f;outline-offset:2px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:15px}
+article{border:1px solid #31485a;padding:21px;border-radius:16px;background:#112637;overflow-wrap:anywhere}
+small{display:block;color:#f2ca90;font-size:14px;margin-top:12px}
+header b{letter-spacing:.14em;font-size:13px}
+#count{margin:16px 0}
+@media(max-width:620px){form{grid-template-columns:1fr}}
+</style>
+<main>
+<header><b>SKYSHELF　/　СПРАВОЧНИК</b>
+<h1>Архив названий DJI</h1>
+<p>Введите обозначение из объявления или инструкции. Поиск работает без сети. Для открытия карточек и публикаций нужен интернет.</p></header>
+<form>
+<label>Название или сокращение<input type="search" placeholder="Например, P3A или Фантом" id="q" autocomplete="off"></label>
+<label>Регион обслуживания<select id="region">
+<option value="">Все публикации</option><option value="ru">Россия</option><option value="us">США</option><option value="fr">Франция</option><option value="cn">Китай</option>
+</select></label>
+</form>
+<p>Дата относится к прекращению консультаций, технической поддержки и обслуживания у производителя. В доступных публикациях DroneDJ регион не указан. При выборе страны неподтверждённые для неё даты скрываются. Отсутствие даты не означает действующую поддержку.</p>
+<a href="https://www.dji.com/support/repair" target="_blank" rel="noopener">Уточнить условия в поддержке DJI ↗</a>
+<p id="count" role="status"></p>
+<section id="cards" aria-label="Найденные модели"></section>
+</main>
+<script id="catalog">
+const editions = [
+ ['2013', 'https://dl.djicdn.com/downloads/phantom/en/PHANTOM_Quick_Start_Manual_v1.7_en.pdf'],
+ ['31.10.2026','https://dronedj.com/2026/10/12/phantom-4-drone-service-repair/'],
+ ['01.12.2026','https://dronedj.com/2026/11/25/dji-service-end-repair-suspension/'],
+ ['31.12.2026','https://dronedj.com/2026/12/30/dji-phantom-4-drone-support/']
+]
+const models = [
+ ['Phantom 1','phantom',['PHANTOM','P1','Фантом 1'],0,'В руководстве DJI от 25 сентября 2013 года первая модель называлась PHANTOM. Теперь её документация собрана в карточке Phantom 1.'],
+ ['Phantom FC40','phantom-fc40',['FC40','Фантом FC40']],
+ ['Phantom 2 Vision','phantom-2-vision',['P2V','Фантом 2 Вижн']],
+ ['Phantom 2 Vision+','phantom-2-vision-plus',['P2V+','P2V Plus','Фантом 2 Вижн Плюс']],
+ ['Phantom 3 Advanced','phantom-3-adv',['P3A','Phantom 3 Adv','Фантом 3 Адвансед']],
+ ['Phantom 3 Professional','phantom-3-pro',['P3P','Phantom 3 Pro','Фантом 3 Про']],
+ ['Phantom 3 Standard','phantom-3-standard',['P3S','Фантом 3 Стандарт']],
+ ['Phantom 4 Pro V2.0','phantom-4-pro-v2',['P4P V2','Phantom 4 Pro V2','Фантом 4 Про в2'],1,'Срок относится именно к V2.0. Проверьте версию по документации.'],
+ ['Inspire 2','inspire-2',['I2','Инспайр 2'],2],
+ ['Phantom 4 RTK','phantom-4-rtk',['P4 RTK','Фантом 4 РТК'],3],
+ ['Mavic 2 Enterprise Advanced','mavic-2-enterprise-advanced',['M2EA','Мавик 2 Энтерпрайз Адвансед'],3],
+ ['Mavic 2 Enterprise','mavic-2-enterprise',['M2E','Mavic 2 Enterprise Zoom','Mavic 2 Enterprise Dual','Мавик 2 Энтерпрайз'],null,'Общая карточка серии. При выборе руководства различайте версии Zoom и Dual. Модель Advanced имеет отдельную карточку.']
+]
+function key(s){
+ return s.toLowerCase().replace(/^\s*dji\s*/,'').replace(/\+/g,'plus').replace(/[^a-zа-яё0-9]/g,'')
+}
+function find(q){
+ const search=key(q)
+ const names=m=>[m[0],...m[2]].map(key)
+ return models.filter(m=>names(m).some(v=>v.includes(search)))
+   .sort((a,b)=>Number(names(b).includes(search))-Number(names(a).includes(search)))
+}
+function service(model,region){
+ const reference=model[3]
+ if(!reference || region)return null
+ return editions[reference]
+}
+</script>
+<script>
+const input=document.getElementById('q'),area=document.getElementById('region')
+const cards=document.getElementById('cards')
+function show(){
+ const result=find(input.value)
+ cards.replaceChildren()
+ document.getElementById('count').textContent=result.length?'Найдено моделей и серий · '+result.length:'Совпадений нет. Попробуйте более короткое название.'
+ for(const model of result){
+  const [title,slug,aliases,ref,note]=model
+  const item=document.createElement('article')
+  function add(tag,value,href){
+   const el=document.createElement(tag)
+   el.textContent=value
+   if(href){el.href=href;el.target='_blank';el.rel='noopener'}
+   item.append(el)
+  }
+  add('h2',title)
+  add('p','Для поиска · '+aliases.join(' · '))
+  if(note)add('p',note)
+  const status=service(model,area.value)
+  add('small',status?'Завершение сервиса · '+status[0]+' · регион не указан':
+    area.value?'Дата для выбранной страны не подтверждена':'Подтверждённой даты в справочнике нет')
+  add('a','Карточка DJI ↗','https://www.dji.com/downloads/products/'+slug)
+  if(ref===0)add('a','Инструкция DJI 2013 · PDF ↗',editions[0][1])
+  if(ref)add('a','Публикация DroneDJ ↗',editions[ref][1])
+  cards.append(item)
+ }
+}
+input.oninput=area.onchange=show
+document.querySelector('form').onsubmit=e=>e.preventDefault()
+show()
+</script>
+</html>
