@@ -162,4 +162,3 @@ const origin='https://appassets.androidplatform.net/'
     console.log('Research UI · all six tabs, fixtures, import, export, 335 px')
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
-

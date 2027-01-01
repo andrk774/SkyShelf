@@ -356,4 +356,3 @@ if __name__=='__main__':
     except (ValueError,OSError,sqlite3.Error,RecursionError) as error:
         print('Ошибка.',error,file=sys.stderr)
         sys.exit(1)
-

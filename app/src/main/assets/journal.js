@@ -2547,4 +2547,3 @@ else {
   window.Journal=Journal
   Journal.switchProfile()
 }
-

@@ -115,4 +115,3 @@ class Review(unittest.TestCase):
             tool.review(BytesIO(b'{"lat":1,"lat":2}'))
         with self.assertRaises(ValueError):
             tool.review(BytesIO(b'{"lon":NaN}'))
-

@@ -7,8 +7,17 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
 ;(async()=>{
   const {spawn}=require('node:child_process'),{once}=require('node:events')
   const profile=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'sky-draft-'))
-  let chrome,context,exit
+  let chrome,context,exit,control
+  async function quit(){
+    if(!chrome || chrome.exitCode!==null || chrome.signalCode!==null)return
+    if(!control){chrome.kill('SIGTERM');await exit;return}
+    // Wait for the browser to finish flushing its profile, including on
+    // the final start. SIGTERM races the browser's own shutdown tasks.
+    await control.send('Browser.close')
+    assert.equal((await exit)[0],0)
+  }
   async function start(){
+    control=null
     chrome=spawn(process.env.CHROMIUM||chromium.executablePath(),[
       '--headless','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check',
       '--disable-background-networking','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
@@ -27,6 +36,7 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
       chrome.once('exit',()=>{clearTimeout(timer);reject(Error('Temporary Chromium stopped '+log.slice(-420)))})
     })
     const browser=await chromium.connectOverCDP(url)
+    control=await browser.newBrowserCDPSession()
     context=browser.contexts()[0]
     await context.route('**/*',route=>{
       const url=route.request().url(),file=path.basename(url)
@@ -53,8 +63,7 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
     assert(uid)
     // localStorage acknowledges writes before they reach disk. A clean exit
     // followed by a cold read proves this checkpoint survives a restart.
-    await context.browser().newBrowserCDPSession().then(c=>c.send('Browser.close'))
-    assert.equal((await exit)[0],0)
+    await quit()
     await start()
     const page=await open()
     await page.evaluate(()=>go('log'))
@@ -91,7 +100,10 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
     assert.deepEqual(await fresh.evaluate(()=>[historyRows.length,historyRows[0].uid,historyRows[0].rows[0][5],localStorage.getItem('draft')]),[1,uid,83,null])
     console.log('Interrupted save OK · Chromium renderer stopped at journal write, recovered one draft')
   }finally{
-    if(chrome && chrome.exitCode===null && chrome.signalCode===null){chrome.kill('SIGTERM');await exit}
-    fs.rmSync(profile,{recursive:true,force:true,maxRetries:4})
+    try{await quit()}finally{
+      // On Linux, helper processes can finish writing after the main
+      // process exits. Use asynchronous retries for a still-busy directory.
+      await fs.promises.rm(profile,{recursive:true,force:true,maxRetries:9,retryDelay:180})
+    }
   }
 })().catch(e=>{console.error(e);process.exitCode=1})

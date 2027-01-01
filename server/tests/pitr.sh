@@ -47,4 +47,3 @@ done
 [[ "$(sql 'SELECT pg_is_in_recovery() AND pg_is_wal_replay_paused()')" == t ]]
 [[ "$(sql 'SELECT name FROM flights WHERE id=1')" == saved ]]
 echo 'PITR OK · verified physical backup, replay paused before DELETE, recovered one record'
-

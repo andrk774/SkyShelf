@@ -45,4 +45,3 @@ function bin() {
   return bytes
 }
 module.exports={zip,bin}
-

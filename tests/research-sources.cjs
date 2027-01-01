@@ -53,4 +53,3 @@ const os=require('node:os')
   }
   if(checks.some(x=>!x.verified))process.exitCode=1
 })().catch(error=>{console.error(error);process.exitCode=1})
-

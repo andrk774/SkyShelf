@@ -139,4 +139,3 @@ if __name__ == '__main__':
         main()
     except (OSError, ValueError) as exc:
         raise SystemExit(str(exc)) from None
-

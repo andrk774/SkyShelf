@@ -218,4 +218,3 @@ class Deployment(unittest.TestCase):
             self.assertNotIn('client_addr', sql)
             self.assertNotIn('query ', sql)
             self.assertIn('over_80_percent', sql)
-

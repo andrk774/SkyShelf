@@ -463,4 +463,3 @@ class Offline(unittest.TestCase):
         self.assertEqual(replica.when('1970-01-01T05:01:00+05:00'),60)
         with self.assertRaises(ValueError):
             replica.when('2026-05-06T12:12:00')
-

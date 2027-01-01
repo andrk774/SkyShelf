@@ -79,4 +79,3 @@ async function memoryCheck() {
     start,compared,process.resourceUsage().maxRSS)
 }
 ;(async()=>{await memoryCheck();javaCheck()})().catch(error=>{console.error(error);process.exitCode=1})
-

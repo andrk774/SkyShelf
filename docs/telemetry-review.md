@@ -45,4 +45,3 @@ python tools/telemetry_review.py events.jsonl -o summary.json
 ## Проверка
 
 `python -B -m unittest discover -s tests -p "test_telemetry_review.py" -v` проверяет оба формата SkyShelf, раздельную обработку устройств, GPS, повторные и снятые предупреждения, потерю связи, обработку ошибок и отсутствие исходных значений в отчёте. Испытания на физическом аппарате не проводились.
-

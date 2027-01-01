@@ -685,4 +685,3 @@ if __name__ == '__main__':
     except (KeyError,ValueError,TypeError,IndexError,AttributeError,RecursionError):
         print('Проверьте параметры, версию и формат каталога SkyShelf.',file=sys.stderr)
         sys.exit(1)
-
