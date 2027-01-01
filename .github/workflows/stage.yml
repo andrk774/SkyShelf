@@ -1,0 +1,54 @@
+name: SkyShelf draft assets
+on:
+  workflow_dispatch:
+    inputs:
+      asset_commit:
+        description: Full commit SHA of the temporary signed files
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  stage:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Confirm immutable source reference
+        env:
+          ASSET_COMMIT: ${{ inputs.asset_commit }}
+        run: '[[ "$ASSET_COMMIT" =~ ^[0-9a-f]{40}$ ]]'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - run: sdkmanager 'build-tools;35.0.0'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.asset_commit }}
+          path: .work/stage
+          persist-credentials: false
+      - name: Verify locally signed packages against main
+        run: |
+          test -d .work/stage/public && test ! -L .work/stage/public
+          python3 tools/release.py verify .work/stage/public
+      - name: Upload to the matching empty draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'from tools.release import VERSION; print(VERSION)')
+          tag="v$version"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,targetCommitish,assets |
+            jq -e --arg tag "$tag" --arg sha "$GITHUB_SHA" \
+              '.tagName==$tag and .isDraft and .targetCommitish==$sha and (.assets|length)==0'
+          cd .work/stage/public
+          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" \
+            "SkyShelf-$version-hub.apk" "SkyShelf-$version-offline.apk" \
+            "SkyShelf-Server-$version.zip" SHA256SUMS

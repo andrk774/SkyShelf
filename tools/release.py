@@ -103,6 +103,8 @@ def build(args):
 
 
 def verify(folder):
+    require(all(p.is_file() and not p.is_symlink() for p in folder.iterdir()),
+            'Only regular files are allowed')
     require({p.name for p in folder.iterdir()} == set(FILES + ['SHA256SUMS']),
             'Release must contain only two APKs, server ZIP and SHA256SUMS')
     require((folder / 'SHA256SUMS').read_bytes() == checksums(folder), 'Checksum mismatch')
