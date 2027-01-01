@@ -52,7 +52,10 @@ jobs:
       - run: node tests/research-ui.cjs
       - run: node tests/equipment-ui.cjs
       - run: node tests/journal-ui.cjs
-      - run: node tests/interrupted-save.cjs
+      # The Ubuntu AppArmor profile permits the system Chrome sandbox.
+      # This test starts Chrome directly to interrupt only its child process.
+      - name: Recover a draft after an interrupted write
+        run: CHROMIUM="$(command -v google-chrome)" node tests/interrupted-save.cjs
       - run: node tests/journal-planner.cjs
       - run: node tests/android-sync.cjs
       - run: node tests/planner.cjs

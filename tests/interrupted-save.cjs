@@ -44,15 +44,22 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
       await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded)
       return p
     }
-    const page=await open()
-    await page.evaluate(()=>{
+    const active=await open()
+    await active.evaluate(()=>{
       window.onSky({connected:true,model:'Synthetic',lat:55,lon:61,battery:83,altitude:10})
       Journal.beginTrack()
     })
-    const uid=await page.evaluate(()=>JSON.parse(localStorage.getItem('draft')).uid)
+    const uid=await active.evaluate(()=>JSON.parse(localStorage.getItem('draft')).uid)
     assert(uid)
-    // Allow Chromium to flush the preexisting draft to this disposable profile.
-    await page.waitForTimeout(2000)
+    // localStorage acknowledges writes before they reach disk. A clean exit
+    // followed by a cold read proves this checkpoint survives a restart.
+    await context.browser().newBrowserCDPSession().then(c=>c.send('Browser.close'))
+    assert.equal((await exit)[0],0)
+    await start()
+    const page=await open()
+    await page.evaluate(()=>go('log'))
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('draft')).uid),uid)
+    await page.waitForSelector('#jresume')
     const client=await context.newCDPSession(page)
     await client.send('Debugger.enable')
     const paused=new Promise(resolve=>client.once('Debugger.paused',resolve))
@@ -62,7 +69,7 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
         if(k==='tracks'){debugger}
         return put.call(this,k,v)
       }
-      Journal.stop()
+      document.querySelector('#jresume').click()
     }).catch(()=>{})
     let timeout
     try{

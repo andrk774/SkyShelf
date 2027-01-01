@@ -28,6 +28,7 @@ small{display:block;color:#eecb91;margin:7px 0;font-size:14px}
 svg{width:100%;display:block;max-width:370px;margin:auto;color:#9baec4}
 svg text{font:14px system-ui;fill:#fff}
 #service{max-height:420px;overflow:auto}
+.row>div{min-width:0}summary{cursor:pointer;color:#86f1d3}
 .row{display:flex;align-items:baseline;justify-content:space-between;gap:15px;padding:12px 3px;border-bottom:1px solid #365065}
 time{white-space:nowrap;color:#9ddddd}
 [hidden]{display:none!important}
@@ -44,7 +45,15 @@ time{white-space:nowrap;color:#9ddddd}
 </div>
 <output id="matches"></output>
 <section id="details"></section>
-<h2 id="firmware">Изменения по странам</h2>
+<h2 id="firmware">Публикации прошивок</h2>
+<p>Страна относится к центру загрузок. Наличие ссылки в его каталоге не гарантирует доступность обновления через приложение. Сайт DJI может перенаправить в другой регион.</p>
+<label>Страна публикации<select id="market"><option value="FR">Франция</option><option value="RU">Россия</option><option value="JP">Япония</option><option value="US">США</option><option value="CA">Канада</option><option value="GB">Великобритания</option><option value="DE">Германия</option></select></label>
+<div class="box" id="packages" aria-live="polite"></div>
+<details class="box"><summary>Проверить сохранённую страницу DJI</summary>
+<p>В региональном центре загрузок DJI сохраните страницу модели Phantom 3 в формате HTML. Выберите страну и файл. Справочник прочитает данные о регионе и выпуске без запуска кода страницы. Файл остаётся на этом устройстве. Подлинность копии не проверяется.</p>
+<label>Локальная страница · до 4 МБ <input type="file" id="listing" accept=".html,.htm" style="max-width:100%"></label>
+<p id="listingResult" role="status"></p></details>
+<h2>Изменения по странам</h2>
 <p>Выдержки из примечаний к версиям. Страна указывает, где применима функция. Записи относятся к дате выпуска и не служат рекомендацией к установке. Срок появления прошивки у конкретного владельца и доступность загрузки сегодня требуют отдельной проверки в приложении DJI.</p>
 <label>Страна применения<select id="country"><option value="JP">Япония</option><option value="US">США</option><option value="CA">Канада</option><option value="GB">Великобритания</option><option value="EASA">Страны EASA</option><option value="EU">Евросоюз</option><option value="RU">Россия</option></select></label>
 <div id="updates" class="box" aria-live="polite"></div>
@@ -79,7 +88,7 @@ const rows=[
  [3,'Mavic 3',38,0,22,'od',75,'Hasselblad 4/3 · 20 Мп, телекамера 1/2″ (следующая страница)',-10,2],
  [5,'Mavic 2 Pro',33,0,20,'frsdt',62,large,-10,3,8],
  [5,'Mavic 2 Zoom',33,0,20,'frsdt',62,small,-10,3,8],
- [7,'Mavic 2 Enterprise Advanced',24,0,21,'frsdt',61,'Видимый свет 1/2″ · 48 Мп, размер тепловой матрицы не указан здесь',-20,4],
+ [7,'Mavic 2 Enterprise Advanced',24,0,21,'frsdt',61,'Видимый свет 1/2″ · 48 Мп, тепловой канал 640 × 512',-20,4],
  [24,'Spark',27,0,12,'id',32,small,0,4],
  [57,'Phantom 4 RTK',36,3,10,'frdx',76,large,-10,4],
  [54,'Phantom 4 Pro V2.0',8,3,9,'frdx',64,large,0,4],
@@ -119,6 +128,70 @@ function ports(id,p){
  <text x="80" y="77" text-anchor="middle">${i&&!mavic?(phantom?'Сервис':'Заряд / ПК'):'Телефон'}</text></g>`).join('')}</svg>
  ${ref('m'+id,p,'Пульт DJI')}</article>`
 }
+// Public exhibits show the model label of one hardware revision. S/N can differ.
+const exhibits={
+ 'Mini 4K':[['MT2SD','lid','SS3-MT2SD22/Label/Product-label-6358284']],
+ 'Mini 2':[['MT2WD','front','SS3-MT2WD2007/Label/Product-label-5784470'],['MT2PD','cover','SS3-MT2PD2007/Label/FCC-Label-Revised-4948627']],
+ 'Mini 3':[['MT3PD','vents','SS3-MT3PD22/Label/Product-Label-6236642']],
+ 'Mini 3 Pro':[['MT3M3VD','front','SS3-MT3M3VD/Label/Product-label-5872955'],['MT3M3VZ','rear','SS3-MT3M3VZ/Label/ID-Label-and-Location-6549514']],
+ 'Mavic Mini':[['MT1SS5','card','SS3-MT1SS51905/Label/FCC-ID-Label-4470107']],
+ 'Mavic 2 Pro':[['L1P','plate','SS3-L1P1805/Label/Label-3974335']],
+ 'Mavic 2 Zoom':[['L1Z','plate','SS3-L1Z1805/Label/Label-3974388']],
+ 'Spark':[['MM1A','base','SS3-MM1A1702/Label/FCC-ID-Label-3402168']],
+ 'Air 2S':[['DA2SUE1','ribs','SS3-DA2SUE12011/Label/Label-Location-5159613']],
+ 'Mavic Air 2':[['MA2UE1N','bay','SS3-MA2UE1N1911/Label/Label-4682142']],
+ 'Phantom 4 RTK':[['WM334R','end','SS3-WM334R1801/Label/FCC-ID-Label-3810590']],
+ 'Phantom 4 Pro V2.0':[['WM331S','end','SS3-WM331S1801/Label/Label-Label-location-3785014']],
+ 'Phantom 3 Standard':[['W321','camera','SS3-WM3211503/Label/FCC-ID-Label-2687279']],
+ 'Phantom 3 Advanced':[['W322B','leg','SS3-WM3221510/Label/FCC-ID-Label-2799199']],
+ 'Phantom 3 Professional':[['W323B','leg','SS3-WM3231510/Label/FCC-ID-Label-2805083']]
+}
+const labelViews={
+ front:['Нос','У камеры','Передняя часть корпуса между основаниями лучей. На проекции показана зона, по ней нельзя определить сторону наклейки.',30],
+ rear:['Нос','У хвоста','Задняя часть корпуса между основаниями лучей, у логотипа. Сторона наклейки на проекции не указана.',90],
+ vents:['Отсек','У решётки','В аккумуляторном отсеке по бокам вентиляционных щелей.',61],
+ card:['Прорезь','Под решёткой','Полоса под вентиляционной решёткой вокруг узкой прорези.',69],
+ cover:['Крышка','В центре','В центре трапециевидной крышки. Её положение на корпусе в документе не показано.',59],
+ plate:['Сверху','Под батареей','Центр площадки под снятой батареей. См. вторую страницу схемы.',59],
+ base:['Снизу','Под батареей','Центр нижней площадки под снятой батареей.',59],
+ ribs:['Деталь','Между винтами','Рифлёная площадка между четырьмя винтами. На фотографии видна только деталь. Не выкручивайте винты.',59],
+ bay:['Отсек','Задняя крышка','Проверьте заднюю крышку батарейного отсека.',59],
+ lid:['Крышка','Под крышкой','Ориентир для MT2SD по схеме Mini 2 SE. Проверьте внутреннюю сторону крышки и сам отсек. Для варианта MT2SDCE расположение не подтверждено.',59],
+ end:['С торца','Внутри отсека','Загляните в открытый торец отсека после снятия батареи.',59],
+ camera:['Снизу','За камерой','Центральная площадка на нижней стороне корпуса за камерой.',61],
+ leg:['Снизу','У шасси','Осмотрите нижнюю площадку рядом с основаниями посадочных стоек. Проверьте обе стороны.',61]
+}
+function modelLabels(name){
+ const items=exhibits[name]
+ if(!items){
+  const [model,id,page]={
+   'Mavic 2 Enterprise Advanced':['L1TE',7,10],
+   'Mavic 3':['L2AA · ревизия V2.0',3,82],
+   'Mavic 3 Pro':['L2S · версия без Cine',1,124],
+   'Air 3':['EB3WBC',12,109]
+  }[name]
+  return `<p><b>${model}</b> · маркировка модели</p>${ref('m'+id,page,'Код DJI')}${id===12?link('https://fccid.io/SS3-EB3WBC2303/Label/Label-6667822','Образец FCC'):''}<small>Точной схемы шильдика модели в подборке нет.</small>`
+ }
+ return items.map(([code,kind,path])=>{
+  const [view,label,hint,y]=labelViews[kind]
+  const detail=['vents','ribs','end','bay','card','lid','cover'].includes(kind)
+  const areas=kind==='vents'||kind==='leg'?[[45,10],[87,10]]:[[52,38]]
+  return `<div class="exhibit"><b>${code}</b> · маркировка модели
+   <svg viewBox="0 0 300 116" aria-hidden="true">
+   ${detail?'':'<path d="M19 27L122 97M122 27L19 97" stroke="#63849c" stroke-width="11" stroke-linecap="round"/>'}
+   <rect x="38" y="18" width="66" height="86" rx="11" fill="#294960" stroke="#82a4b7"/>
+   ${detail?'<rect x="43" y="26" width="56" height="69" rx="8" fill="#071a27"/>':'<rect x="60" y="18" width="22" height="8" rx="3" fill="#0a1626"/>'}
+   ${kind==='ribs'?[49,93].flatMap(x=>[32,89].map(cy=>`<circle cx="${x}" cy="${cy}" r="3" fill="#91abba"/>`)).join(''):''}
+   ${kind==='card'||kind==='vents'?Array.from({length:4},(_,i)=>`<rect x="${59+7*i}" y="34" width="3" height="${kind==='card'?20:50}" fill="#537791"/>`).join(''):''}
+   ${areas.map(([x,w])=>`<rect x="${x}" y="${y-6}" width="${w}" height="12" rx="2" fill="#f9c774"/>`).join('')}
+   <path d="M90 ${y}H133L147 59" stroke="#f9c774" stroke-width="2" fill="none"/>
+   <text x="151" y="45">${view}</text><text x="151" y="69">${label}</text></svg>
+   <p>${hint}</p>${link('https://fccid.io/'+path,'Схема FCC · '+code)}
+   ${kind==='cover'?link('https://dl.djicdn.com/downloads/DJI_Mini_2/DJI_Mini_2_Disclaimer_and_Safety_Guidelines_12.pdf#page=68','Код Mini 2 · с. 68'):''}
+   ${kind==='ribs'?link('https://fccid.io/SS3-DA2SUE12011/Label/Label-5159666','Образец FCC'):''}
+   ${kind==='lid'?link('https://dl.djicdn.com/downloads/DJI_Mini_4K/SG/DJI_Mini_4K_Safety_Guidelines_5-langs.pdf#page=9','Коды Mini 4K · с. 9'):''}</div>`
+ }).join('')
+}
 // DJI groups aircraft by family. Serial is the public family ID in DJI's help center.
 const families=["58451e8d-eccd-491b-bbba-ca41a5cd9124","1b953a4e-597d-4a9b-9d7f-0fb424be3ef0","1859dc18-3579-4fed-a794-6a97abf7c2a7","33b8e1a5-2225-49b1-abad-75a84bc7d118","c1dc5f13-36d6-4c60-9490-27a701a195d4"]
 function marking(id){
@@ -136,6 +209,24 @@ function marking(id){
  ${link('https://support.dji.com/help/content?customId=01700007747&spaceId=17&re=US&lang=en&documentType=&paperDocType=ARTICLE','Места маркировки')}
  ${link('https://support.dji.com/help/content?customId=01700007347&spaceId=17&re=US&lang=en&documentType=&paperDocType=ARTICLE','Справка DJI')}`
 }
+// Model-specific published sensor sizes. Keep the two Mavic 2 variants distinct.
+const sensorsMM={
+ 'Mavic 2 Pro':['Hasselblad L1D-20c','13,2 × 8,8',12074269],
+ 'Phantom 4 RTK':['FC6310R','13,2 × 8,8',8662460],
+ 'Phantom 4 Pro V2.0':['Камера аппарата','13,2 × 8,8',11783052],
+ 'Phantom 3 Professional':['FC300X','6,16 × 4,62',6749681],
+ 'Spark':['FC1102','6,17 × 4,56',9460411],
+ 'Mavic 3':['Hasselblad L2D-20c','17,3 × 13,0',12611857,45],
+ 'Mavic 3 Pro':['Hasselblad L2D-20c','17,3 × 13,0',12611857,69]
+}
+function dimensions([id,name]){
+ if(id===7)return '<p><b>7,68 × 6,144 мм</b> · тепловой канал</p><small>Расчёт для сетки из 640 × 512 элементов при шаге 12 мкм по обеим осям. Размер всего кристалла и геометрия видимого канала неизвестны.</small>'
+ const data=sensorsMM[name]
+ if(!data)return '<small>Для этой модели проверенных размеров в миллиметрах нет.</small>'
+ const [camera,mm,pmc,page]=data
+ return `<p><b>${mm} мм</b> · ${camera}</p>${link('https://pmc.ncbi.nlm.nih.gov/articles/PMC'+pmc+'/','Научная публикация')}${page?ref('m'+id,page,'Модуль DJI'):''}
+ <small>${page?'Для основной камеры по модулю Mavic 3. К телекамерам эти размеры не относятся. ':''}Значения из статьи. Для измерений по снимкам нужна калибровка конкретной камеры.</small>`
+}
 function show(){
  const row=rows[$('drone').value]
  if(!row){$('details').replaceChildren();return}
@@ -150,14 +241,14 @@ function show(){
  ${id===57||id===54?'Контролируйте редакцию документа для Phantom 4. В разных изданиях для серии напечатаны разные нижние границы. У самого аппарата диапазон 0…+40 °C. '+ref('m'+id,id===57?3:63,'Пределы аппарата'):''}
  <small>Для штатной батареи по указанному документу. У зарядки, хранения и самого аппарата свои пределы. Соблюдайте требования всех компонентов.</small></article>
  ${r?ports(id,r):''}
- <article><h3>Камера</h3><p>${format}</p>${ref('m'+id,c,'Матрица DJI')}
+ <article><h3>Камера</h3><p>${format}</p>${dimensions(row)}${ref('m'+id,c,'Матрица DJI')}
  <small>Дюймовые обозначения определяют оптический формат. Геометрию активной области в миллиметрах по ним вычислять нельзя.</small>
- <label>Сравнить с камерой<select id="compare"><option value="">Выберите модель</option><option value="p1">Zenmuse P1</option><option value="x7">Zenmuse X7</option>${options(rows.filter(x=>x!==row))}</select></label><p id="comparison"></p></article>
- <article><h3>Где искать этикетку</h3>${marking(id)}<svg aria-label="Образец полей на шильдике" viewBox="0 0 300 88"><rect width="300" height="88" rx="10" fill="#1d394e"/><text x="12" y="32">MODEL</text><text x="12" y="65">S/N</text><text x="98" y="32">Код модели</text><text x="98" y="65">Серийный номер</text></svg>
+ <label>Сравнить с камерой<select id="compare"><option value="">Выберите модель</option><option value="p1">Zenmuse P1</option><option value="x7">Zenmuse X7</option>${options(rows.filter(x=>x!==row))}</select></label><div id="comparison"></div></article>
+ <article><h3>Где искать этикетку</h3>${modelLabels(name)}<h3>Серийный номер</h3>${marking(id)}<svg aria-label="Образец полей на шильдике" viewBox="0 0 300 88"><rect width="300" height="88" rx="10" fill="#1d394e"/><text x="12" y="32">MODEL</text><text x="12" y="65">S/N</text><text x="98" y="32">Код модели</text><text x="98" y="65">Серийный номер</text></svg>
  <p>Сверяйте модель именно на корпусе аппарата. У пульта и батареи собственные обозначения. При публикации фото закройте S/N и QR-код.</p><small>Пример обозначений. Расположение полей зависит от ревизии.</small></article></div>`
  $('compare').onchange=()=>{
  const v=$('compare').value
- $('comparison').innerHTML=v==='x7'?'Фото 23,5 × 15,7 мм, максимальная область видео 23,5 × 12,5 мм, 24 Мп. '+ref('m149',19,'DJI X7')+' '+ref('m149',21,'Области по режимам'):v==='p1'?'Фото 35,9 × 24 мм, максимальная область видео 34 × 19 мм, 45 Мп. '+link('https://enterprise.dji.com/zenmuse-p1/specs','DJI P1'):v?rows[v][7]+' '+ref('m'+rows[v][0],rows[v][6],'Матрица DJI'):''
+ $('comparison').innerHTML=v==='x7'?'Фото 23,5 × 15,7 мм, максимальная область видео 23,5 × 12,5 мм, 24 Мп. '+ref('m149',19,'DJI X7')+' '+ref('m149',21,'Области по режимам'):v==='p1'?'Фото 35,9 × 24 мм, максимальная область видео 34 × 19 мм, 45 Мп. '+link('https://enterprise.dji.com/zenmuse-p1/specs','DJI P1'):v?rows[v][7]+' '+dimensions(rows[v])+ref('m'+rows[v][0],rows[v][6],'Матрица DJI'):''
  }
 }
 const options=list=>list.map(row=>`<option value="${rows.indexOf(row)}">${row[1]}</option>`).join('')
@@ -167,6 +258,52 @@ function search(){
  $('matches').textContent=list.length?'Моделей · '+list.length:'Ничего не найдено'
  show()
 }
+// Exact package records observed in the regional DJI download centre.
+const publications=[
+ ['FR','adv','Advanced','1.11.20','2017-07-06','P3A_FW_V01.11.0020.bin.zip'],
+ ['FR','pro','Professional','1.11.20','2017-07-06','P3P_FW_V01.11.0020.bin.zip'],
+ ['FR','standard','Standard','01.09.0200','2017-06-29','P3C_FW_V01.09.0200.bin.zip']
+]
+function packages(){
+ const country=$('market').value
+ $('listing').value=''
+ $('listingResult').textContent=''
+ $('packages').innerHTML=publications.filter(row=>row[0]===country).map(([,slug,name,v,date,file])=>
+  `<div class="row"><div><b>Phantom 3 ${name}</b> · v${v}<br>${file}<br>${link('https://www.dji.com/fr/downloads/products/phantom-3-'+slug,'DJI France · сверено 01.01.2027')}</div><time>${date}</time></div>`
+ ).join('')||'Публикаций для этой страны в выборке нет. Доступность неизвестна.'
+}
+// Only read JSON. Do not parse the HTML into a DOM, run its scripts or load URLs.
+function checkListing(source,country){
+ const tag=source.match(/<script\b[^>]{1,512}\bid=["']__NEXT_DATA__["'][^>]{0,512}>/i)
+ if(!tag)throw Error()
+ const start=tag.index+tag[0].length
+ const end=source.indexOf('<\/script>',start)
+ if(end<0)throw Error()
+ const {initialState,initialProps}=JSON.parse(source.slice(start,end)).props
+ const code=initialState.localization.country
+ if(!/^[A-Z]{2}$/.test(code)||initialProps.region!==code)throw Error()
+ if(code!==country)return 'Страница для другого региона · '+code+'. Проверьте перенаправление сайта.'
+ const slug=initialProps.pageProps.pagePath.match(/^\/(?:[a-z-]+\/)?(?:mobile\/)?downloads\/products\/phantom-3-(adv|pro|standard)\/?$/)?.[1]
+ const known=publications.find(row=>row[1]===slug)
+ if(!known)throw Error()
+ const data=initialState.page.data.components_data[0].data.downloadsCmsDataGroup.main.data
+ if(!Array.isArray(data.firmwares))throw Error()
+ const listed=data.firmwares.some(f=>f.version===known[3]&&f.release_at===known[4]&&
+  f.url==='https://dl.djicdn.com/downloads/'+(slug==='standard'?'phantom_3_standard/20170629/':'phantom_3/20170706/')+known[5])
+ return code+' · Phantom 3 '+known[2]+' · '+known[3]+(listed?' · запись с совпадающей ссылкой найдена в вашем файле.':' · точного совпадения в этом файле нет. Доступность неизвестна.')
+}
+$('market').onchange=packages
+$('listing').onchange=async()=>{
+ const file=$('listing').files[0],country=$('market').value
+ const result=$('listingResult')
+ result.textContent=''
+ if(!file)return
+ if(file.size>4*1024*1024){result.textContent='Размер больше 4 МБ.';return}
+ let message
+ try{message=checkListing(await file.text(),country)}catch{message='Не удалось прочитать каталог Phantom 3. Проверьте формат и модель.'}
+ if($('listing').files[0]===file&&$('market').value===country)result.textContent=message
+}
+packages()
 // Страна, PDF, страница, версия, дата публикации и локальное изменение.
 const changes=[
  ['JP',57,9,'02.02.0011','2019-09-16','Дополнительные режимы полёта только для Японии'],

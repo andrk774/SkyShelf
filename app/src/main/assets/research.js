@@ -693,7 +693,7 @@ const saveTxt=str=>Sky.save('txt',str)
 const stamp=()=>new Date().toISOString().slice(0,10)
 const saved=key=>{const data=read('rs.'+key,[]);return Array.isArray(data)?data:[]}
 const remember=(key,data)=>store('rs.'+key,data)
-const S={tab:0,first:'A-1.11.20',second:'A-1.10.90',third:'',node:'0400',nodeB:'0100',series:'A',
+const S={tab:0,distribution:'',first:'A-1.11.20',second:'A-1.10.90',third:'',node:'0400',nodeB:'0100',series:'A',
   older:'1.10.90',newer:'1.11.20',query:'',topic:'',year:'',search:'',model:'',remote:'',port:'USB-C',parts:[],
   expected:'',tool:'Угол',appA:0,appB:16,medium:'',ht:160,wd:75,thick:9,kitName:'',claims:'',gloss:'',
   chart:'',ref:'',testLab:{},view:'',pkgQuery:'',onlyChanges:false,kitA:'',kitB:''}
@@ -1022,6 +1022,16 @@ async function filesChanged(mode,files) {
 }
 
 const dateText=x=>x.build.replace('T',' ').replace('Z',' UTC')
+// A package listed in one country's download centre does not imply
+// an OTA offer elsewhere, or even for every device in that country.
+const markets=[['','Все подтверждённые публикации'],['FR','Франция'],['RU','Россия'],['US','США'],['JP','Япония'],['CA','Канада'],['GB','Великобритания'],['DE','Германия']]
+function publication(x) {
+  const variant={'A-1.11.20':'adv','P-1.11.20':'pro'}[x.key]
+  if(!variant || (S.distribution && S.distribution!=='FR'))
+    return item('Регион загрузки','Нет подтверждённой публикации в выборке')
+  return item('Регион загрузки','Франция · ZIP в каталоге DJI от 6 июля 2017 г.')+
+    linkDJI('Источник · DJI France','https://www.dji.com/fr/downloads/products/phantom-3-'+variant)
+}
 function notesUI() {
   const line=bySeries(pkgs,S.series)
   const range=period(pkgs,S.series,S.older,S.newer)
@@ -1039,7 +1049,8 @@ function notesUI() {
     ${groupUI(pick('topic','Узел',[['','Все'],...Object.keys(topics)],S.topic),pick('year','Опубликовано',[['','Любой год'],...uniq(line.map(x=>x.date.slice(0,4)))],S.year))}
     ${field('query','Слово или версия',S.query,'search')}
     <div class="actions">${action('allNotes','Вся история')}${action('exportNotes','Сводка TXT')}</div>
-    <small>Регион и канал конкретного аппарата в этом наборе не установлены. Портал DJI содержит актуальную инструкцию.</small>
+    ${pick('distribution','Регион центра загрузок',markets,S.distribution)}
+    <small>В хронологии указаны публикации пакетов для выбранного региона. Сверка 01.01.2027. Выдачу на конкретный аппарат и актуальность версии проверьте в DJI. При открытии ссылки сайт может сменить регион.</small>
     ${btn('updates','Все серии DJI','','text')}`)+
     box('Упоминания · '+list.length,
       (hits.length?`<p>Первое в этом диапазоне · ${hits[0].date}, ${hits[0].version}</p>`:'<p>Уточните запрос или расширьте период.</p>')+
@@ -1055,7 +1066,7 @@ function notesUI() {
       ${html(hits,x=>{
         const r=requirements(x),input=(S.goVersion||'').trim(),done=unread.includes(x.key)
         const invalid=input&&!numeric(input)
-        return fold(x.version+' · '+x.date+(done?' ✓':''),item('Публикация',x.date)+item('Сборка',dateText(x))+
+        return fold(x.version+' · '+x.date+(done?' ✓':''),item('Публикация',x.date)+item('Сборка',dateText(x))+publication(x)+
           item('Android при выпуске',x.android||'—')+item('iOS при выпуске',r.ios||'—')+
           item('Минимум GO',r.minAndroid?'Android '+r.minAndroid+' · iOS '+r.minIOS:'—')+
           item('Пульт',r.rc||'Минимум неизвестен')+
