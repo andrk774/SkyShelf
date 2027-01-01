@@ -9,8 +9,8 @@ if [[ ! -w /dev/kvm ]]; then
     sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
 case "${DJI_FLAVOR:-}" in
-    '') api=35; tag=google_apis; pages=4096 ;;
-    Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384 ;;
+    '') api=35; tag=google_apis; pages=4096; gpu=off; enabled=no; ram=2048 ;;
+    Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384; gpu=swiftshader; enabled=yes; ram=4096 ;;
     *) exit 2 ;;
 esac
 image="system-images;android-$api;$tag;x86_64"
@@ -33,13 +33,13 @@ avd.ini.displayname=SkyShelf CI
 abi.type=x86_64
 hw.cpu.arch=x86_64
 hw.cpu.ncore=2
-hw.ramSize=2048
+hw.ramSize=$ram
 hw.lcd.width=720
 hw.lcd.height=1560
 hw.lcd.density=280
 hw.keyboard=yes
-hw.gpu.enabled=no
-hw.gpu.mode=off
+hw.gpu.enabled=$enabled
+hw.gpu.mode=$gpu
 hw.camera.front=none
 hw.camera.back=none
 disk.dataPartition.size=2G
@@ -58,7 +58,13 @@ capture="$RUNNER_TEMP/skyshelf-$flavor.png"
 log="$RUNNER_TEMP/sky-emulator.log"
 cleanup() {
     if [[ "$?" -ne 0 ]]; then
-        timeout 8 adb shell dumpsys activity activities | grep -m1 'mResumedActivity' || true
+        timeout 8 adb shell dumpsys activity activities | grep -m1 'ResumedActivity' || true
+        timeout 8 adb shell dumpsys activity exit-info "${package:-app.skyshelf}" | head -25 || true
+        timeout 10 adb logcat -b crash -d | tail -70 || true
+        timeout 10 adb exec-out screencap -p > "$RUNNER_TEMP/skyshelf-$flavor-failure.png" || true
+        if [[ -s "$screen" ]]; then
+            grep -oE '(text|content-desc)="[^"]+"' "$screen" | head -35 || true
+        fi
         grep -E 'ERROR|WARNING|Boot completed' "$log" | tail -n 20 || true
         timeout 10 adb logcat -d -s AndroidRuntime:E chromium:E | tail -n 30 || true
     fi
@@ -66,9 +72,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Run rendering in the guest. Avoid the host Vulkan/color-buffer path on CI.
+# API 35 supports guest rendering. API 36 ps16k falls back to lavapipe
+# with -gpu off, causing invalid color buffers on headless runners.
 "$ANDROID_HOME/emulator/emulator" -avd sky-ci -port 5554 -no-window -no-audio \
-    -no-snapshot -no-boot-anim -gpu off -feature -Vulkan -accel on -cores 2 -memory 2048 \
+    -no-snapshot -no-boot-anim -gpu "$gpu" -feature -Vulkan -accel on -cores 2 -memory "$ram" \
     > "$log" 2>&1 &
 emulator_pid=$!
 for ((i=0; i<120; i++)); do
@@ -82,6 +89,10 @@ abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
 echo "Android API $api · PAGE_SIZE=$size · ABI $abis" | tee -a "$GITHUB_STEP_SUMMARY"
 [[ "$size" == "$pages" ]]
 [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == "$api" ]]
+if [[ $api == 36 ]]; then
+    # Let the image finish package updates before starting the WebView renderer.
+    timeout 60 adb shell am wait-for-broadcast-idle
+fi
 adb shell wm dismiss-keyguard
 adb install -r -t "$apk"
 adb shell am start -W -n app.skyshelf/.MainActivity
@@ -144,13 +155,12 @@ else
 fi
 visit 'Обзор' 'DJI Phantom 3 Advanced' returned
 
-# This image always exercises the real Hub/Offline APK above. Some revisions
-# do not supply ARM64 translation. Never strip the DJI libraries to force an install.
+# Require an image with ARM64 translation for the original DJI APK.
 if [[ "$api" == 36 ]]; then
     dji=${DJI_FLAVOR,,}
     if [[ ",$abis," != *,arm64-v8a,* ]]; then
-        echo "No ARM64 ABI. $flavor passed at 16 KiB. $dji installation untested." | tee -a "$GITHUB_STEP_SUMMARY"
-        exit 0
+        echo "No ARM64 ABI for the $dji installation test." | tee -a "$GITHUB_STEP_SUMMARY"
+        exit 1
     fi
     package=app.skyshelf.v${dji#msdk}
     adb install -t "app/build/outputs/apk/$dji/debug/app-$dji-debug.apk"
