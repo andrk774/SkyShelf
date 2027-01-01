@@ -234,6 +234,7 @@ public final class MainActivity extends Activity {
     }
     private void requestHub(String action,String payload) {
         if (hub==null || hubBusy || action==null || payload==null || isDestroyed()) return;
+        if ("login".equals(action) || "logout".equals(action)) TransferJob.cancel(this,hub);
         boolean upload="upload".equals(action);
         if (upload || "download".equals(action)) {
             try {
@@ -319,6 +320,10 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void permissions() {
             runOnUiThread(()->launch(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:"+getPackageName())),-1));
+        }
+        @JavascriptInterface public String scheduledStatus() { return hub==null?"":TransferJob.status(); }
+        @JavascriptInterface public void cancelScheduled() {
+            if (hub!=null) runOnUiThread(()->TransferJob.cancel(MainActivity.this,hub));
         }
         @JavascriptInterface public boolean canSync() { return hub!=null; }
         @JavascriptInterface public boolean wifiActive() {
@@ -544,9 +549,27 @@ public final class MainActivity extends Activity {
                         if(isDestroyed()||isFinishing())return;
                         Runnable cancel=()->{hubBusy=false;js("window.hubReceive?.('upload',null)");};
                         if(name==null){cancel.run();message("Не удалось прочитать название файла");return;}
+                        final long at;
+                        final boolean charge;
+                        try {
+                            JSONObject plan=new JSONObject(payload);
+                            at=plan.optLong("at",0);
+                            charge=plan.optBoolean("charging",false);
+                        } catch (org.json.JSONException badPlan) {cancel.run();return;}
+                        String hint=at==0?"":"\n\nНе ранее "+new java.util.Date(at)+" · безлимитная сеть"
+                            +(charge?" · на зарядке":"")+". Отправится содержимое файла на момент запуска. Не изменяйте его.";
                         new android.app.AlertDialog.Builder(this).setTitle("Отправить в личный архив?")
-                            .setMessage(name+"\n\nПроверьте имя, адрес и метаданные снимка. Сервер получит исходный файл.")
-                            .setPositiveButton("Отправить",(dialog,which)->contactHub(action,payload,uri))
+                            .setMessage(name+"\n\nПроверьте имя, адрес и метаданные снимка. Сервер получит исходный файл."+hint)
+                            .setPositiveButton(at==0?"Отправить":"Запланировать",(dialog,which)->{
+                                if(at==0){contactHub(action,payload,uri);return;}
+                                boolean ok=false;
+                                try {ok=TransferJob.schedule(this,hub,uri,payload,at,charge);}
+                                catch(RuntimeException ignored) {}
+                                hubBusy=false;
+                                String planned=ok?"{\"signed\":true,\"data\":{\"scheduled\":true}}":
+                                    "{\"signed\":true,\"error\":\"Проверьте время и отмените прежнее задание, если оно есть.\"}";
+                                js("window.hubReceive?.('upload',"+JSONObject.quote(planned)+")");
+                            })
                             .setNegativeButton("Отмена",(dialog,which)->cancel.run())
                             .setOnCancelListener(dialog->cancel.run()).show();
                     });
@@ -759,7 +782,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         if (reader!=null) { reader.shutdown(); reader=null; }
         ready=false;
-        if (hub!=null) hub.close();
+        if (hub!=null) { TransferJob.cancel(this,hub); hub.close(); }
         io.shutdownNow();
         if (picker!=null) picker.onReceiveValue(null);
         root.removeView(web); web.destroy(); super.onDestroy();

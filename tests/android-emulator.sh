@@ -9,19 +9,20 @@ if [[ ! -w /dev/kvm ]]; then
     sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
 case "${DJI_FLAVOR:-}" in
-    '') api=35; tag=google_apis; pages=4096; gpu=off; enabled=no; ram=2048; features=(-feature -Vulkan) ;;
-    Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=4096; features=() ;;
+    '') api=35; tag=google_apis; pages=4096; gpu=off; enabled=no; ram=3584; features=(-feature -Vulkan) ;;
+    Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=6144; features=() ;;
     *) exit 2 ;;
 esac
 abi=x86_64
 if [[ "${SKY_ANDROID8:-}" == 1 ]]; then
     [[ "$flavor" == offline && -z "${DJI_FLAVOR:-}" && -z "${SKY_PREVIOUS_APK:-}" ]]
     api=26
+    ram=2048
     abi=x86
 fi
 if [[ "${SKY_STUB_16K:-}" == 1 ]]; then
     [[ "$flavor" == offline && "$api" == 35 && -z "${DJI_FLAVOR:-}" && -z "${SKY_PREVIOUS_APK:-}" ]]
-    tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=4096; features=()
+    tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=6144; features=()
 fi
 image="system-images;android-$api;$tag;$abi"
 sysdir="system-images/android-$api/$tag/$abi"
@@ -99,7 +100,12 @@ for ((i=0; i<120; i++)); do
     sleep 2
 done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
-size=$(adb shell getconf PAGE_SIZE | tr -d '\r')
+if [[ "$api" == 26 ]]; then
+    # Android 8 x86 lacks getconf. Read AT_PAGESZ from the 32-bit process.
+    size=$(adb exec-out cat /proc/self/auxv | python3 -c 'import struct,sys; print(dict(struct.iter_unpack("<II",sys.stdin.buffer.read()))[6])')
+else
+    size=$(adb shell getconf PAGE_SIZE | tr -d '\r')
+fi
 abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
 grep -E 'Pkg.Revision|SystemImage.Abi' "$ANDROID_HOME/$sysdir/source.properties" >> "$GITHUB_STEP_SUMMARY"
 echo "Android API $api · PAGE_SIZE=$size · ABI $abis" | tee -a "$GITHUB_STEP_SUMMARY"

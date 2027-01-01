@@ -38,6 +38,14 @@ final class Hub {
 
     Hub(ContentResolver resolver) { this.resolver=resolver; }
 
+    Hub forTransfer() {
+        if (closed || token==null) throw new IllegalStateException();
+        Hub job=new Hub(resolver);
+        job.origin=origin;
+        job.token=token;
+        return job;
+    }
+
     static String endpoint(String input) {
         URI u=URI.create(input.trim());
         if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost()==null || u.getRawUserInfo()!=null
@@ -166,6 +174,11 @@ final class Hub {
     private String request(String path,JSONObject body) throws IOException {
         HttpsURLConnection c=open(path);
         if (body!=null) {
+            if (path.equals("/api/flights") || path.matches("/api/flights/[0-9a-f]{64}/edit")) {
+                String zone=java.util.TimeZone.getDefault().getID();
+                if (zone.matches("UTC|[A-Za-z_+-]+(/[0-9A-Za-z_+-]+){1,3}"))
+                    c.setRequestProperty("X-Sky-Time-Zone",zone);
+            }
             byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
             c.setRequestMethod("POST");
             c.setRequestProperty("Content-Type","application/json");

@@ -17,15 +17,27 @@ jar cf "$base/test.jar" -C "$base/classes" .
 "$tools/aapt2" link -o "$base/probe.apk" --manifest "$base/AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 -I "$api"
 (cd "$base" && zip -q probe.apk classes.dex)
 "$tools/zipalign" -f 4 "$base/probe.apk" "$base/aligned.apk"
-"$tools/apksigner" sign --ks "${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore" --ks-pass pass:android --out "$base/test.apk" "$base/aligned.apk"
-adb install -t "$1"
+# AGP may keep its debug key in a project-specific directory. Sign disposable
+# copies of both packages and the instrumentation with one throwaway key.
+export SKY_PROBE_PASSWORD="$(openssl rand -hex 20)"
+keytool -genkeypair -keystore "$base/probe.p12" -storepass:env SKY_PROBE_PASSWORD -storetype PKCS12 \
+    -alias probe -keyalg RSA -keysize 2048 -validity 2 -dname "CN=SkyShelf CI" -noprompt
+sign_probe() {
+    "$tools/apksigner" sign --ks "$base/probe.p12" --ks-pass env:SKY_PROBE_PASSWORD --out "$base/$1.apk" "$2"
+    "$tools/apksigner" verify "$base/$1.apk"
+}
+sign_probe test "$base/aligned.apk"
+sign_probe previous "$1"
+sign_probe current "$2"
+unset SKY_PROBE_PASSWORD
+adb install -t "$base/previous.apk"
 adb install -t "$base/test.apk"
 probe() {
     adb shell am instrument -w -e mode "$1" app.skyshelf.check/.UpgradeTest | tee "$base/$1.log"
     grep -q "sky_upgrade=$2" "$base/$1.log"
 }
 probe seed seeded
-adb install -r -t "$2"
+adb install -r -t "$base/current.apk"
 probe verify verified
 adb uninstall app.skyshelf.check
 adb shell am force-stop app.skyshelf

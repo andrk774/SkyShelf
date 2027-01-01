@@ -421,9 +421,19 @@ if (syncEnabled) {
     const points=routePoints(i).map(p=>`<rtept lat="${p.lat}" lon="${p.lon}"/>`).join('')
     Sky.save('gpx',`<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="SkyShelf" xmlns="http://www.topografix.com/GPX/1/1"><rte>${points}</rte></gpx>`)
   }
+  function scheduledPanel(){
+    if(typeof Sky.scheduledStatus!=='function')return ''
+    return `<details><summary>Отправить по расписанию</summary>
+      <label>Начать не ранее (местное время)<input id="hubAt" type="datetime-local"></label>
+      <label><input type="checkbox" id="hubCharging"> Только на зарядке</label>
+      <small>Выберите время в ближайшие 12 часов, затем файл. Android дождётся безлимитной сети. Одно задание на сеанс. Работает в фоне, пока жив процесс. При выходе, закрытии приложения или перезагрузке задание отменяется. Для немедленной отправки очистите время.</small>
+      <output id="hubScheduled">${e(Sky.scheduledStatus()||'Заданий нет')}</output>
+      <div class="actions">${hubButton('jobStatus','Проверить статус')}${hubButton('stopJob','Отменить задание')}</div></details>`
+  }
   function renderFiles(){
     content.innerHTML=`<div class="panel">${heading('Архив')}
       <label>Скорость при отправке по частям<select id="sendSpeed">${[0,128,256,512,1024,2048,4096,8192].map(n=>`<option value="${n}" ${n===read('hubSpeed',0)?'selected':''}>${n?n+' КиБ/с':'Без ограничения'}</option>`).join('')}</select></label>
+      ${scheduledPanel()}
       <p>Проверьте имя файла на адреса, фамилии и серийные номера. Выберите файл для отправки в свой архив. До 512 МиБ за один раз.</p>
       <div class="actions">${hubButton('media','Фото или видео')}${hubButton('firmware','ZIP или BIN')}</div>
       <small>Файлы сверяются по SHA-256. После обрыва выберите тот же файл. Новый сервер SkyShelf продолжит приём с подтверждённой части.</small>
@@ -488,13 +498,29 @@ if (syncEnabled) {
       case 'approve':case 'push':case 'pull':await transfer(action,i);break
       case 'route':route(i);break
       case 'routeExport':routeExport(i);break
-      case 'media':case 'firmware':
-        notice('Выбор и отправка файла…')
-        store('hubSpeed',Number($('sendSpeed').value))
-        await request('upload',{kind:action,speed:Number($('sendSpeed').value)})
+      case 'jobStatus':$('hubScheduled').textContent=Sky.scheduledStatus()||'Заданий нет';break
+      case 'stopJob':Sky.cancelScheduled();$('hubScheduled').textContent='Проверьте статус задания.';break
+      case 'media':case 'firmware':{
+        const input=$('hubAt'),plan={kind:action,speed:Number($('sendSpeed').value)}
+        if(input&&!input.validity.valid)throw Error('Проверьте дату и время.')
+        if(input?.value){
+          const at=new Date(input.value).getTime(),delay=at-Date.now()
+          if(!(delay>0&&delay<=43200000))throw Error('Укажите время в ближайшие 12 часов.')
+          Object.assign(plan,{at,charging:$('hubCharging').checked})
+        }
+        notice('Выбор файла…')
+        store('hubSpeed',plan.speed)
+        const sent=await request('upload',plan)
+        if(sent?.scheduled){
+          $('hubScheduled').textContent=Sky.scheduledStatus()
+          input.value=''
+          notice('Задание передано Android. Проверьте статус в разделе расписания.')
+          break
+        }
         await refresh('files')
         notice('Файл отправлен. SHA-256 совпадает.')
         break
+      }
       case 'download':
         notice('Сохранение и проверка файла…')
         await request('download',files[i])

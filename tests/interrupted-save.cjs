@@ -5,7 +5,7 @@ const path=require('node:path'),fs=require('node:fs')
 const origin='https://appassets.androidplatform.net/'
 const assets=path.resolve(__dirname,'../app/src/main/assets')
 ;(async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined})
+  const browser=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{channel:'chromium'})
   try{
     const context=await browser.newContext()
     await context.route('**/*',route=>{
@@ -34,7 +34,12 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
     const interrupted=page.evaluate(()=>{
       const put=Storage.prototype.setItem
       Storage.prototype.setItem=function(k,v){
-        if(k==='tracks'){debugger}
+        if(k==='tracks'){
+          debugger
+          // Page.crash may be deferred until the debugger resumes. In that case
+          // leave the interrupted write uncommitted even if JS gets another turn.
+          throw new DOMException('Interrupted test write','AbortError')
+        }
         return put.call(this,k,v)
       }
       Journal.stop()
@@ -45,9 +50,11 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
     }finally{clearTimeout(timeout)}
     const crashed=page.waitForEvent('crash',{timeout:15000})
     client.send('Page.crash').catch(()=>{})
-    await crashed
-    await page.close()
-    await interrupted
+    const resume=setTimeout(()=>client.send('Debugger.resume').catch(()=>{}),1000)
+    try {await crashed} finally {clearTimeout(resume)}
+    // Once the renderer is gone, some CDP versions never resolve its pending evaluation.
+    await Promise.race([page.close(),new Promise(resolve=>setTimeout(resolve,1500))])
+    void interrupted
     const fresh=await open()
     await fresh.evaluate(()=>go('log'))
     assert.equal(await fresh.evaluate(()=>historyRows.length),0)

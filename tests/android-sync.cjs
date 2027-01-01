@@ -34,6 +34,7 @@ const b=flight('<img src=x>',[[456,11,12,1,2,82,11.2,13.7,5,-10]])
         close(){this.onclose?.()}
       }
       window.Sky={
+        scheduledStatus:()=>window.job?'Отложено':'Нет заданий',cancelScheduled:()=>{window.job=null},
         family:()=>'—',model:()=>null,canSync:()=>true,wifiActive:()=>window.wifi,
         save:(type,data)=>window.exports.push({type,data}),
         panel:address=>window.calls.push(address),
@@ -60,7 +61,8 @@ const b=flight('<img src=x>',[[456,11,12,1,2,82,11.2,13.7,5,-10]])
             case 'saveSettings':window.shared=JSON.parse(json);data={saved:Object.keys(p)};break
             case 'preferences':data=window.shared;break
             case 'files':data={items:[{name:p.after?'part2.jpg':'<img src=x>.jpg',kind:'media',size:2000}],after:p.after?null:'next'};break
-            case 'upload':case 'download':case 'logout':data=true;break
+            case 'upload':if(p.at){window.job=p;data={scheduled:true}}else data=true;break
+            case 'download':case 'logout':data=true;break
             default:throw Error('unexpected operation')
           }
           const envelope=window.expire?{error:'Войдите снова',signed:false}:{data,signed:op!=='logout'}
@@ -145,6 +147,17 @@ const b=flight('<img src=x>',[[456,11,12,1,2,82,11.2,13.7,5,-10]])
     assert.match(route.data,/<rtept lat="20" lon="13"/)
     await click('files');await click('moreFiles')
     assert.match(await page.textContent('#hubContent'),/part2.jpg/)
+    await page.locator('details:has(#hubAt)>summary').click()
+    await page.fill('#hubAt','2020-01-02T01:00')
+    await click('media')
+    assert.match(await page.textContent('#hubNotice'),/12 часов/)
+    assert(!await page.evaluate(()=>window.job))
+    await page.evaluate(()=>{const d=new Date(Date.now()+3600000);document.getElementById('hubAt').value=new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)})
+    await page.check('#hubCharging')
+    await click('media')
+    assert(await page.evaluate(()=>window.job.kind==='media'&&window.job.charging&&window.job.at>Date.now()))
+    await click('stopJob')
+    assert(!await page.evaluate(()=>window.job))
     await click('media');await click('firmware');await click('download')
     assert.equal(await page.locator('#hubContent img').count(),0)
     await width()
