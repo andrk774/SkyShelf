@@ -3,10 +3,15 @@ package app.skyshelf;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.system.Os;
+import android.system.OsConstants;
 import android.view.SurfaceHolder;
 import org.json.JSONObject;
+import java.io.File;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -18,24 +23,39 @@ public final class App extends Application implements Link.Listener {
     private String state;
     MainActivity active;
     String family() { return driver.family(); }
-    private boolean hasKey;
-    boolean available() { return hasKey && !failed; }
+    private boolean installed;
+    boolean available() { return installed && !failed; }
     private boolean readKey() {
         try {
             String key = getPackageManager().getApplicationInfo(getPackageName(),
                 PackageManager.GET_META_DATA).metaData.getString("com.dji.sdk.API_KEY");
-            return key != null && !key.trim().isEmpty() && !failed;
+            return key != null && !key.trim().isEmpty();
         } catch (Exception e) { return false; }
     }
 
     @Override protected void attachBaseContext(Context context) {
         super.attachBaseContext(context);
-        state = "—".equals(family()) ? "Автономная версия" : "Подключите пульт";
-        if (!"—".equals(family())) {
-            hasKey=readKey();
-            if (!hasKey) state = "Для этой сборки не задан ключ DJI";
-            try { driver.install(this); }
-            catch (RuntimeException | LinkageError e) { unavailable(e); }
+        if ("—".equals(family())) {
+            state = "Автономная версия";
+            return;
+        }
+        try {
+            long page = Os.sysconf(OsConstants._SC_PAGESIZE);
+            DjiStartup mode = DjiStartup.choose(readKey(), Build.VERSION.SDK_INT, page);
+            File marker = mode == DjiStartup.COMPAT
+                ? new File(getNoBackupFilesDir(), "dji-load.pending") : null;
+            installed = mode.install(marker, () -> driver.install(this));
+            state = switch (mode) {
+                case NO_KEY -> "Для этой сборки не задан ключ DJI";
+                case UNSUPPORTED -> page == 16384
+                    ? "Для связи с DJI при страницах 16 КБ нужен Android 16 или новее"
+                    : "Размер страницы памяти не поддерживается SDK. Доступен автономный режим";
+                case NATIVE -> "Подключите пульт";
+                case COMPAT -> installed ? "Подключите пульт · режим совместимости 16 КБ"
+                    : "Предыдущая загрузка DJI прервалась. Этот запуск автономный";
+            };
+        } catch (IOException | RuntimeException | LinkageError e) {
+            unavailable(e);
         }
     }
 
@@ -72,6 +92,7 @@ public final class App extends Application implements Link.Listener {
     }
     @Override public void sample(String field, Object value) {
         main.post(() -> {
+            if (!available()) return;
             if ("connected".equals(field) && !Boolean.TRUE.equals(value)) data.clear();
             if (value == null || (value instanceof Number && !Double.isFinite(((Number)value).doubleValue())))
                 data.remove(field);
@@ -79,7 +100,7 @@ public final class App extends Application implements Link.Listener {
             update();
         });
     }
-    @Override public void status(String message) { main.post(() -> { state = message; update(); }); }
+    @Override public void status(String message) { main.post(() -> { if (available()) { state = message; update(); } }); }
     @Override public void result(String message) {
         main.post(() -> { if (active != null) active.message(message); });
     }

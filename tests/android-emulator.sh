@@ -8,20 +8,26 @@ test -s "$apk"
 if [[ ! -w /dev/kvm ]]; then
     sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 fi
-image='system-images;android-35;google_apis;x86_64'
+case "${DJI_FLAVOR:-}" in
+    '') api=35; tag=google_apis; pages=4096 ;;
+    Msdk4|Msdk5) api=36; tag=google_apis_ps16k; pages=16384 ;;
+    *) exit 2 ;;
+esac
+image="system-images;android-$api;$tag;x86_64"
+sysdir="system-images/android-$api/$tag/x86_64"
 sdkmanager "emulator" "platform-tools" "$image" > "$RUNNER_TEMP/sdk-install.log"
 # This API 35 system image may not ship the device catalogue used by avdmanager.
 # Define one isolated phone profile without changing default Android SDK settings.
 export ANDROID_AVD_HOME="$RUNNER_TEMP/sky-avds"
 avd="$ANDROID_AVD_HOME/sky-ci.avd"
 mkdir -p "$avd"
-test -f "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/system.img"
+test -f "$ANDROID_HOME/$sysdir/system.img"
 cat > "$ANDROID_AVD_HOME/sky-ci.ini" <<AVD
 avd.ini.encoding=UTF-8
 path=$avd
-target=android-35
+target=android-$api
 AVD
-cat > "$avd/config.ini" <<'AVD'
+cat > "$avd/config.ini" <<AVD
 AvdId=sky-ci
 avd.ini.displayname=SkyShelf CI
 abi.type=x86_64
@@ -37,8 +43,8 @@ hw.gpu.mode=off
 hw.camera.front=none
 hw.camera.back=none
 disk.dataPartition.size=2G
-image.sysdir.1=system-images/android-35/google_apis/x86_64/
-tag.id=google_apis
+image.sysdir.1=$sysdir/
+tag.id=$tag
 tag.display=Google APIs
 PlayStore.enabled=false
 AVD
@@ -71,6 +77,11 @@ for ((i=0; i<120; i++)); do
     sleep 2
 done
 [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]
+size=$(adb shell getconf PAGE_SIZE | tr -d '\r')
+abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
+echo "Android API $api · PAGE_SIZE=$size · ABI $abis" | tee -a "$GITHUB_STEP_SUMMARY"
+[[ "$size" == "$pages" ]]
+[[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == "$api" ]]
 adb shell wm dismiss-keyguard
 adb install -r -t "$apk"
 adb shell am start -W -n app.skyshelf/.MainActivity
@@ -95,7 +106,7 @@ elif grep -q 'Сервер' "$screen"; then
 fi
 adb exec-out screencap -p > "$capture"
 test -s "$capture"
-echo "Android 15 ($flavor) · installed, launched, navigation verified"
+echo "API $api ($flavor) · installed, launched, navigation verified"
 
 # Exercise the real WebView accessibility tree rather than hard-coded coordinates.
 visit() {
@@ -119,7 +130,7 @@ PY
         if timeout 15 adb shell uiautomator dump /sdcard/sky.xml >/dev/null &&
            adb exec-out cat /sdcard/sky.xml > "$screen" && grep -Fq "$2" "$screen"; then
             adb exec-out screencap -p > "$RUNNER_TEMP/skyshelf-$flavor-$3.png"
-            echo "Android 15 ($flavor) · opened $1"
+            echo "API $api ($flavor) · opened $1"
             return
         fi
     done
@@ -132,3 +143,29 @@ else
     visit 'Модели' 'Сравнить' models
 fi
 visit 'Обзор' 'DJI Phantom 3 Advanced' returned
+
+# This image always exercises the real Hub/Offline APK above. Some revisions
+# do not supply ARM64 translation. Never strip the DJI libraries to force an install.
+if [[ "$api" == 36 ]]; then
+    dji=${DJI_FLAVOR,,}
+    if [[ ",$abis," != *,arm64-v8a,* ]]; then
+        echo "No ARM64 ABI. $flavor passed at 16 KiB. $dji installation untested." | tee -a "$GITHUB_STEP_SUMMARY"
+        exit 0
+    fi
+    package=app.skyshelf.v${dji#msdk}
+    adb install -t "app/build/outputs/apk/$dji/debug/app-$dji-debug.apk"
+    adb shell am start -W -n "$package/app.skyshelf.MainActivity"
+    for ((i=0; i<12; i++)); do
+        sleep 2
+        if timeout 15 adb shell uiautomator dump /sdcard/dji.xml >/dev/null &&
+           adb exec-out cat /sdcard/dji.xml > "$screen" &&
+           grep -Fq "package=\"$package\"" "$screen" && grep -Fq 'не задан ключ DJI' "$screen"; then
+            adb shell pidof "$package"
+            visit 'Модели' 'Сравнить' "$dji-models"
+            echo "$dji installed and opened at 16 KiB without a DJI key. No SDK registration." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+        fi
+    done
+    echo "Missing DJI startup state in $package" >&2
+    exit 1
+fi

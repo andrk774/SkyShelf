@@ -3,7 +3,7 @@ plugins { id 'com.android.application' }
 def keyFor = { n -> providers.gradleProperty("DJI_KEY_" + n).orElse(providers.environmentVariable("DJI_KEY_" + n)).getOrElse('') }
 android {
     namespace 'app.skyshelf'
-    compileSdk 35
+    compileSdk 36
     buildToolsVersion "35.0.0"
     useLibrary 'org.apache.http.legacy'
     defaultConfig {
