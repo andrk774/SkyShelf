@@ -143,19 +143,37 @@ function openMap(lat,lon){
   if(syncEnabled)Sky.maps(lat,lon)
   else ask('Открыть карты и передать координаты внешнему приложению? Оно может использовать интернет.',()=>Sky.maps(lat,lon))
 }
+function sensorLink(url,label){
+  const host=new URL(url).hostname
+  if(host.endsWith('.dji.com')||host==='dl.djicdn.com')return btn('url',label,url,'text')
+  return `<span>${e(label)} · ${e(url)}</span>`
+}
+function showSensors(names){
+  SkySensors.mount($('sensorView'),sensorLink,names)
+  $('sensorTool').open=true
+}
+$('sensorTool').ontoggle=()=>{
+  if($('sensorTool').open&&!$('sensorView').children.length)showSensors([selected?.name])
+}
+function cameraSummary(name){
+  const rows=SkySensors.rowsFor(name)
+  if(!rows.length)return e(SkySensors.other[name]||'')
+  return rows.map(r=>`<div>${e(r.channel)} · ${e(r.mode)} · ${e(SkySensors.size(r))} · ${e(SkySensors.labels[r.kind])}</div>`).join('')
+}
 function catalog() {
   const q=Core.find(models,$('search').value,group,fav)
   $('filters').innerHTML=['Все','★','4','5','Без SDK'].map(s=>btn('filter',s==='★'?'★ Мои':/^[45]$/.test(s)?'SDK '+s:s,s,s===group?'active':'')).join('')
   $('found').textContent='Найдено · '+q.length
   $('comparison').innerHTML=compare?`<div class="panel"><b>Выберите две модели</b>
-    ${pair.map(i=>`<p>${e(models[i].name)} · ${e(models[i].app)} · SDK ${e(models[i].sdk)}</p>${pair.length===2?`<small>${e(models[i].note)}</small>`:''}`).join('')}
+    ${pair.map(i=>`<p>${e(models[i].name)} · ${e(models[i].app)} · SDK ${e(models[i].sdk)}</p>${pair.length===2?`<small>${e(models[i].note)}</small>${cameraSummary(models[i].name)}`:''}`).join('')}
     ${btn('compare','Закрыть сравнение','','text')}</div>`:''
   $('list').innerHTML=q.map(m=>{
     const i=models.indexOf(m)
     return `<div class="panel"><div class="row"><b>${e(m.name)}</b>
       <button class="star" aria-label="Избранное, ${e(m.name)}" aria-pressed="${fav.includes(m.name)}" data-act="star" data-id="${i}">${fav.includes(m.name)?'★':'☆'}</button></div>
       ${tag(m.sdk==='—'?'SDK не подтверждён':'MSDK '+m.sdk,m.sdk==='—')}${m.app!=='—'?tag(m.app):''}
-      <p>${e(m.note)}</p>${compare?btn('pair',pair.includes(i)?'Убрать':'Сравнить',i,'action'):btn('select',m===selected?'К обзору':'Выбрать',i,'action')}</div>`
+      <p>${e(m.note)}</p>${SkySensors.rowsFor(m.name).length?btn('sensor','Матрицы',i,'text'):''}
+      ${compare?btn('pair',pair.includes(i)?'Убрать':'Сравнить',i,'action'):btn('select',m===selected?'К обзору':'Выбрать',i,'action')}</div>`
   }).join('')||'<div class="panel">Ничего не найдено. Измените фильтр или запрос.<button data-act="clearSearch">Сбросить поиск</button></div>'
 }
 function archive(name) {
@@ -317,11 +335,21 @@ document.addEventListener('click',ev=>{
       fav=fav.includes(name)?fav.filter(s=>s!==name):fav.concat(name)
       store('stars',fav);catalog();break
     }
-    case 'compare':compare=!compare;pair=[];catalog();break
+    case 'sensor':
+      showSensors([models[i].name])
+      $('sensorTool').scrollIntoView({block:'start'})
+      break
+    case 'compare':compare=!compare;pair=[];$('sensorTool').open=false;catalog();break
     case 'pair':
       if(pair.includes(i))pair=pair.filter(n=>n!==i)
       else pair=pair.slice(-1).concat(i)
-      catalog();if(pair.length===2)window.scrollTo(0,0)
+      catalog()
+      $('sensorTool').open=false
+      if(pair.length===2){
+        const names=pair.map(n=>models[n].name)
+        if(names.every(name=>SkySensors.rowsFor(name).length))showSensors(names)
+        window.scrollTo(0,0)
+      }
       break
     case 'select':
       selected=models[i];check=[];prev='';store('selected',selected.name)

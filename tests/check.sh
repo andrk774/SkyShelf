@@ -2,6 +2,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 node --check app/src/main/assets/app.js
+node tools/sync-sensors.cjs --check
+node tests/sensors.cjs
 node tests/core.cjs
 node tests/legacy.cjs
 mkdir -p .work/tests

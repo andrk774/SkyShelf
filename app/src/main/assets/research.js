@@ -27,10 +27,10 @@ const spec = {
 }
 const cameras=[
   ['DJI Mavic 3 Pro','Hasselblad','4/3','24','2,8–11',false,'mavic-3-pro'],
-  ['DJI Mavic 3 Pro','Средний телевик','1/1,3″','70','2,8',false,'mavic-3-pro'],
-  ['DJI Mavic 3 Pro','Телевик','1/2″','166','3,4',false,'mavic-3-pro'],
-  ['DJI Mavic 3E','Широкий угол','4/3','24','2,8–11',true,'mavic-3-enterprise'],
-  ['DJI Mavic 3E','Телевик','1/2″','162','4,4',false,'mavic-3-enterprise'],
+  ['DJI Mavic 3 Pro','Средняя телекамера','1/1,3″','70','2,8',false,'mavic-3-pro'],
+  ['DJI Mavic 3 Pro','Телекамера','1/2″','166','3,4',false,'mavic-3-pro'],
+  ['DJI Mavic 3E','Широкоугольная','4/3','24','2,8–11',true,'mavic-3-enterprise'],
+  ['DJI Mavic 3E','Телекамера','1/2″','162','4,4',false,'mavic-3-enterprise'],
   ['DJI Phantom 4 Pro','Основная','1″','24','2,8–11',true,'phantom-4-pro'],
   ['DJI Phantom 4 Pro V2.0','Основная','1″','24','2,8–11',true,'phantom-4-pro-v2'],
   ['DJI Phantom 4 RTK','Основная','1″','24','2,8–11',true,'phantom-4-rtk']
@@ -1212,9 +1212,11 @@ function specialistUI() {
   return box('Камеры и оборудование',
     fold('Оптика и механический затвор',
       checkUI('shutter','Только механический затвор',S.shutter)+
-      table(['Аппарат','Камера','Формат','Экв. мм','f/','Механический'],cameraList.map(([model,lens,size,mm,fn,m])=>
-        [model,lens,size,mm,fn,m?'Да':'Не отмечен']))+
-      '<small>Номинальные форматы. Ориентиры для 4/3 — 17,3 × 13 мм, для 1″ — 13,2 × 8,8 мм. Действительная активная область зависит от сенсора и режима съёмки.</small>'+
+      table(['Аппарат','Камера','Формат','Область съёмки','Экв. мм','f/','Механический'],cameraList.map(([model,lens,size,mm,fn,m])=>{
+        const row=SkySensors.rowsFor(model).find(r=>r.channel===lens||r.channel.startsWith(lens+' '))
+        return [model,lens,size,row?SkySensors.size(row)+' · '+SkySensors.labels[row.kind]:'Нет данных',mm,fn,m?'Да':'Не отмечен']
+      }))+
+      '<small>Знаком ≈ отмечены расчёты по шагу пикселя. Источники и сравнение в одном масштабе доступны в разделе «Модели».</small>'+
       html(uniq(cameraList.map(x=>x[0])),name=>productLink(profile(name)[0][6],name)),S.shutterOpen)+
     fold('Подвесы и сменные камеры',
       table(['Носитель','Вариант','Камеры'],[

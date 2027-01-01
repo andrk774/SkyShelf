@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; media-src blob:; connect-src 'self' wss:; base-uri 'none'; form-action 'none'">
 <title>SkyShelf</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="sensors.css">
 <link rel="stylesheet" href="research.css">
 <link rel="stylesheet" href="planner.css">
 <link rel="stylesheet" href="journal.css">
@@ -13,6 +14,7 @@
 <link rel="stylesheet" href="desk.css">
 <link rel="stylesheet" href="training.css">
 <script defer src="core.js"></script>
+<script defer src="sensors.js"></script>
 <script defer src="app.js"></script>
 <script defer src="sync.js"></script>
 <script defer src="research.js"></script>
@@ -56,6 +58,8 @@
 <div class="tabs" id="filters"></div>
 <div class="row"><b id="found"></b><button class="text" data-act="compare">Сравнить</button></div>
 <div id="comparison"></div>
+<details class="panel" id="sensorTool"><summary>Сравнить матрицы камер</summary>
+<div id="sensorView"></div></details>
 <div id="list"></div>
 </section>
 <section id="log" hidden>

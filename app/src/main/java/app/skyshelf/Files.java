@@ -13,6 +13,7 @@ final class Files {
             URI u = URI.create(url);
             return "https".equals(u.getScheme()) && u.getRawUserInfo() == null && u.getPort() == -1 &&
                 Arrays.asList("www.dji.com","developer.dji.com","dl.djicdn.com","terra-1-g.djicdn.com",
+                "support.dji.com","enterprise.dji.com","enterprise-insights.dji.com","ag.dji.com",
                 "docs.djicdn.com","mydjiflight.dji.com","www-dl.djicdn.com").contains(u.getHost());
         } catch (RuntimeException e) { return false; }
     }

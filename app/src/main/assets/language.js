@@ -3,6 +3,13 @@
 (() => {
   const words=new Map(`Обзор|Overview
 Модели|Models
+Сравнить матрицы камер|Compare camera sensors
+Матрицы|Sensors
+Размеры DJI|DJI dimensions
+Данные публикации|Published dimensions
+Расчёт по данным DJI|Calculated from DJI data
+Оценка по стороннему источнику|Third-party estimate
+Размеры не подтверждены|Unverified dimensions
 Журнал|Log
 Медиа|Media
 Версии|Releases
