@@ -182,27 +182,46 @@ jobs:
 
   legacy:
     name: Android 8 stock WebView
-    if: github.event_name == 'workflow_dispatch' && inputs.legacy_webview
+    if: github.event_name == 'push' || inputs.legacy_webview
     runs-on: ubuntu-24.04
-    needs: build
-    permissions:
-      actions: read
-      contents: read
-    timeout-minutes: 18
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Exercise Offline on API 26
         env:
-          GH_TOKEN: ${{ github.token }}
           SKY_ANDROID8: '1'
         run: |
-          gh run download "$GITHUB_RUN_ID" -n SkyShelf-Offline-debug -D "$RUNNER_TEMP/legacy"
-          apk=$(find "$RUNNER_TEMP/legacy" -name 'app-offline-debug.apk' -print -quit)
-          test -s "$apk"
-          bash tests/android-emulator.sh Offline "$apk"
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+          ./gradlew --no-daemon --max-workers=2 :app:assembleOfflineDebug
+          bash tests/android-emulator.sh Offline
+
+  stub:
+    name: Android 15 · 16 KiB · SDK loader disabled
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run with an SDK stub in an isolated copy
+        env:
+          SKY_STUB_16K: '1'
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+          python3 tests/sdk-stub.py "$RUNNER_TEMP/probe"
+          bash tests/android-emulator.sh Offline "$RUNNER_TEMP/probe/app/build/outputs/apk/offline/debug/app-offline-debug.apk"
 
   duration:
     name: Test durations and repeated attempts

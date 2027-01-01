@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
                 String url=req.getUrl().toString();
                 if (url.startsWith(ORIGIN)) {
                     String file=url.substring(ORIGIN.length());
-                    if (file.matches("index[.]html|(style|desk|equipment|research|journal|training|planner)[.]css|(app|sync|core|desk|privacy|training|equipment|research|journal|planner)[.]js|drone[.]svg|(models|updates|firmware|research-data)[.]json")) {
+                    if (file.matches("(index|compat)[.]html|(style|desk|equipment|research|journal|training|planner)[.]css|(compat|app|sync|core|desk|privacy|training|equipment|research|journal|planner)[.]js|drone[.]svg|(models|updates|firmware|research-data)[.]json")) {
                         String mime=file.endsWith("html")?"text/html":file.endsWith("css")?"text/css":
                             file.endsWith("svg")?"image/svg+xml":file.endsWith("js")?"application/javascript":"application/json";
                         try { return new WebResourceResponse(mime,"UTF-8",getAssets().open(file)); }
@@ -191,7 +191,19 @@ public final class MainActivity extends Activity {
         if(lockEnabled()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             root.setVisibility(View.INVISIBLE);
-        } else {uiStarted=true;web.loadUrl(ORIGIN+"index.html");}
+        } else {uiStarted=true;web.loadUrl(startPage());}
+    }
+
+    private String startPage() {
+        // Use the engine version, not the Android API. Updated Android 8 can use the full app.
+        android.content.pm.PackageInfo engine=WebView.getCurrentWebViewPackage();
+        if (engine!=null && engine.versionName!=null) {
+            try {
+                int major=Integer.parseInt(engine.versionName.split("[.]",2)[0]);
+                if (major<100) return ORIGIN+"compat.html";
+            } catch (NumberFormatException ignored) {}
+        }
+        return ORIGIN+"index.html";
     }
 
     private void js(String script) {
@@ -497,7 +509,7 @@ public final class MainActivity extends Activity {
                 }
             }else if(result==RESULT_OK) {
                 unlocked=true;root.setVisibility(View.VISIBLE);
-                if(!uiStarted){uiStarted=true;web.loadUrl(ORIGIN+"index.html");}
+                if(!uiStarted){uiStarted=true;web.loadUrl(startPage());}
             } else finish();
             return;
         }

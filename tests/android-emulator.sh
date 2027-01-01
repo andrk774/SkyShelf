@@ -19,6 +19,10 @@ if [[ "${SKY_ANDROID8:-}" == 1 ]]; then
     api=26
     abi=x86
 fi
+if [[ "${SKY_STUB_16K:-}" == 1 ]]; then
+    [[ "$flavor" == offline && "$api" == 35 && -z "${DJI_FLAVOR:-}" && -z "${SKY_PREVIOUS_APK:-}" ]]
+    tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=4096; features=()
+fi
 image="system-images;android-$api;$tag;$abi"
 sysdir="system-images/android-$api/$tag/$abi"
 sdkmanager "emulator" "platform-tools" "$image" > "$RUNNER_TEMP/sdk-install.log"
@@ -101,7 +105,7 @@ grep -E 'Pkg.Revision|SystemImage.Abi' "$ANDROID_HOME/$sysdir/source.properties"
 echo "Android API $api · PAGE_SIZE=$size · ABI $abis" | tee -a "$GITHUB_STEP_SUMMARY"
 [[ "$size" == "$pages" ]]
 [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == "$api" ]]
-if [[ $api == 36 ]]; then
+if [[ $pages == 16384 ]]; then
     # Let the image finish package updates before starting the WebView renderer.
     timeout 150 adb shell am wait-for-broadcast-idle
 fi
@@ -132,6 +136,13 @@ done
 grep -q 'package="app.skyshelf"' "$screen"
 grep -q 'Обзор' "$screen"
 grep -q 'Модели' "$screen"
+if [[ "$api" == 26 ]] && grep -q 'Ограниченный режим WebView' "$screen"; then
+    grep -q 'Найдено моделей' "$screen"
+    grep -q 'DJI Mini 4 Pro' "$screen"
+    echo 'API 26 · read-only catalogue active, update WebView for journal and SDK.' | tee -a "$GITHUB_STEP_SUMMARY"
+    adb exec-out screencap -p > "$capture"
+    exit 0
+fi
 if [[ "$flavor" == hub ]]; then
     grep -q 'Сервер' "$screen"
 elif grep -q 'Сервер' "$screen"; then
@@ -171,6 +182,11 @@ PY
     echo "Expected $2 after tapping $1" >&2
     return 1
 }
+if [[ "${SKY_STUB_16K:-}" == 1 ]]; then
+    grep -q 'Автономный режим' "$screen"
+    grep -q '16 КБ' "$screen"
+    echo 'API 35 · PAGE_SIZE=16384 · offline fallback, stub loader not invoked' | tee -a "$GITHUB_STEP_SUMMARY"
+fi
 if [[ "$flavor" == hub ]]; then
     visit 'Сервер' 'Адрес сервера' server
 else

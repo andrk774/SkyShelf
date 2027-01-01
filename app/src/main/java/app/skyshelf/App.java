@@ -107,7 +107,7 @@ public final class App extends Application implements Link.Listener {
             state = switch (mode) {
                 case NO_KEY -> "Для этой сборки не задан ключ DJI";
                 case UNSUPPORTED -> page == 16384
-                    ? "Для связи с DJI при страницах 16 КБ нужен Android 16 или новее"
+                    ? "Автономный режим · для DJI при страницах 16 КБ нужен Android 16 или новее"
                     : "Размер страницы памяти не поддерживается SDK. Доступен автономный режим";
                 case NATIVE -> "Подключите пульт";
                 case COMPAT -> installed ? "Подключите пульт · режим совместимости 16 КБ"
