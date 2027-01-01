@@ -42,6 +42,13 @@ const origin='https://appassets.androidplatform.net/'
  await click('sensor')
  assert.equal(await selectedCamera(),'Phantom 3 Advanced')
  await page.locator('#sensorTool>summary').click()
+ for(const name of ['Zenmuse X3','Zenmuse X5','Zenmuse X5R']){
+   await page.fill('#search',name)
+   const standalone=page.locator('[data-act="sensorOnly"][data-id="DJI '+name+'"]')
+   await standalone.click()
+   assert.equal(await selectedCamera(),name)
+   await page.locator('#sensorTool>summary').click()
+ }
  await page.fill('#search','Zenmuse L3')
  await click('sensorOnly')
  assert.equal(await selectedCamera(),'Zenmuse L3')
@@ -51,6 +58,8 @@ const origin='https://appassets.androidplatform.net/'
  await click('select')
  await panel('models')
  await page.locator('#sensorTool>summary').click()
+ // The browser dispatches <details> toggle asynchronously after the click.
+ await sensor.locator('.sensorCard').first().waitFor({state:'visible'})
  assert.match(await sensor.innerText(),/Сменный подвес/)
  assert.equal(await sensor.locator('rect').count(),0)
  await page.locator('#sensorTool>summary').click()

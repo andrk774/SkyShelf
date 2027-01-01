@@ -8,7 +8,46 @@
 Размеры DJI|DJI dimensions
 Данные публикации|Published dimensions
 Расчёт по данным DJI|Calculated from DJI data
-Оценка по стороннему источнику|Third-party estimate
+Расчёт по сторонним данным|Calculated from third-party data
+Справочная оценка|Reference estimate
+Оценка по родственной камере|Estimate from a related camera
+Расхождение источников|Sources disagree
+Данные расходятся|Sources disagree
+Сетка кадра|Frame grid
+Сетка фото|Photo grid
+Сенсор|Sensor
+Сенсор 4∶3|4∶3 sensor
+Сетка детектора|Detector grid
+Сетка одного модуля|Single-module grid
+Сетка предыдущего поколения|Previous generation grid
+Фокальная плоскость|Focal plane
+Оценка по площади|Area-based estimate
+Основная|Main
+Широкоугольная|Wide
+Телекамера|Telephoto
+Средняя телекамера|Medium telephoto
+Зум|Zoom
+Камера с зумом|Zoom camera
+Тепловизор|Thermal
+Видимый свет|Visible
+Видимый свет (RGB)|Visible (RGB)
+Широкоугольный тепловизор|Wide thermal
+Длиннофокусный тепловизор|Telephoto thermal
+ИК|IR
+Зелёный|Green
+Красный|Red
+Красный край|Red edge
+Синий|Blue
+Ближний ИК|Near IR
+Штатное разрешение|Native resolution
+Фото из исследования|Photo from study
+максимальная область|Maximum area
+Панорама 8K|8K panorama
+Площади по указанным размерам равны|Areas are equal for these dimensions
+Области A и B в одном масштабе|Areas A and B at the same scale
+Сменный подвес. В справочнике матриц выберите установленную камеру Zenmuse.|Interchangeable gimbal. Select the mounted Zenmuse camera.
+Стабилизатор. Размер определяет выбранная камера смартфона.|Gimbal. Sensor size depends on the phone camera.
+Комплект управления и передачи видео без собственной съёмочной камеры.|Control and video link kit without a recording camera.
 Размеры не подтверждены|Unverified dimensions
 Журнал|Log
 Медиа|Media
@@ -279,7 +318,7 @@ ZIP или BIN|ZIP or BIN
   const button=document.getElementById('language')
   let english=read('language','ru')==='en'
   const original=new WeakMap()
-  const labels='button,h1,h2,h3,summary,label,.sensorCustom,.sensorCustom p,.sensorResult,.sensorData b,#list .panel>p,option[value],.cap,.tag,#found,#checklist label,#details p,#live p,#live b,#comparison b,#hubLogin p,#hubLogin small,#media .panel>p,#edit small,#updates .panel>p,#updates .panel>b,#tracks>small,#desk small,#desk .panel>p'
+  const labels='button,h1,h2,h3,summary,label,.sensorCustom,.sensorCustom p,.sensorResult,.sensorResult b,.sensorResult text,.sensorCard,.sensorData b,.sensorData>div,.sensorData>p:first-child,#list .panel>p,option[value],.cap,.tag,#found,#checklist label,#details p,#live p,#live b,#comparison b,#hubLogin p,#hubLogin small,#media .panel>p,#edit small,#updates .panel>p,#updates .panel>b,#tracks>small,#desk small,#desk .panel>p'
   const skip='input,textarea,code,pre,[data-id-user],.filename,#album,#hubAccount,#model,[data-choice],#jarchive .filename'
   function translate(s){
     const cameraLabel=s.match(/^([AB] · )(.+)$/)
@@ -291,6 +330,17 @@ ZIP или BIN|ZIP or BIN
       .replace(/^Избранное, (.+)$/,'Favorite, $1').replace(/^Закрепить · (.+)$/,(_,name)=>'Pin · '+(words.get(name)||name))
   }
   window.skyLabel=s=>english?translate(s):s
+  function cameraText(text){
+    return text.split(' · ').map(part=>words.get(part)||part
+      .replace(/^Картографическая RGB/,'Mapping RGB').replace(/^Модуль /,'Module ')
+      .replace(/^Фото(?= |$)/,'Photo').replace(/^Видео(?= |$)/,'Video')
+      .replace(/^Версия /,'Version ').replace(/^шаг /,'pitch ')
+      .replace('Есть ручные данные.','Manual measurements used.')
+      .replace('Сравнение по оценке.','Includes estimates.')
+      .replace('Отношение площадей','Area ratio')
+      .replace(' мкм',' µm').replace(' мм',' mm').replace(' нм',' nm')
+      .replace(' к/с',' fps').replace(' Мп',' MP').replace(' пикс.',' px')).join(' · ')
+  }
   function render(node){
     if(!node.isConnected)return
     if(node.nodeType===3){
@@ -302,7 +352,11 @@ ZIP или BIN|ZIP or BIN
         return
       }
       if(!english)return
-      const ru=node.data, en=ru.replace(ru.trim(),()=>translate(ru.trim()))
+      const ru=node.data
+      const en=ru.replace(ru.trim(),()=>{
+        const text=translate(ru.trim())
+        return el.closest('#sensorView')?cameraText(text):text
+      })
       if(en!==ru){original.set(node,{ru,en});node.data=en}
       return
     }

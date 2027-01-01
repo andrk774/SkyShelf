@@ -191,9 +191,12 @@ function catalog() {
   const q=Core.find(models,query,group,fav)
   const extra=[]
   if(term){
-    const exact=SkySensors.channels.filter(r=>Core.simple(r.channel)===term)
-    const matches=new Set((exact.length?exact:SkySensors.channels.filter(r=>
-      Core.simple(r.model).includes(term)||Core.simple(r.channel).includes(term))).map(r=>r.model))
+    // A channel may also be a standalone camera. Keep both results, while
+    // distinguishing module codes such as FC300S from FC300SE.
+    const matches=new Set(SkySensors.channels.filter(r=>{
+      const channel=Core.simple(r.channel)
+      return Core.simple(r.model).includes(term)||(/^fc\d+[a-z]+$/.test(term)?channel.endsWith(term):channel.includes(term))
+    }).map(r=>r.model))
     for(const m of Core.find(models,'',group,fav)){
       if(matches.has(m.name)&&!q.includes(m))q.push(m)
     }
