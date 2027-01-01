@@ -145,7 +145,7 @@ function openMap(lat,lon){
 }
 function sensorLink(url,label){
   const host=new URL(url).hostname
-  if(host.endsWith('.dji.com')||host==='dl.djicdn.com')return btn('url',label,url,'text')
+  if(host.endsWith('.dji.com')||host==='dl.djicdn.com'||host==='terra-1-g.djicdn.com')return btn('url',label,url,'text')
   return `<span>${e(label)} · ${e(url)}</span>`
 }
 function showSensors(names){
@@ -158,7 +158,7 @@ $('sensorTool').ontoggle=()=>{
 function cameraSummary(name){
   const rows=SkySensors.rowsFor(name)
   if(!rows.length)return e(SkySensors.other[name]||'')
-  return rows.map(r=>`<div>${e(r.channel)} · ${e(r.mode)} · ${e(SkySensors.size(r))} · ${e(SkySensors.labels[r.kind])}</div>`).join('')
+  return rows.map(r=>`<div>${e(r.channel)} · ${e(r.mode)} · ${e(SkySensors.size(r))} · ${e(SkySensors.basis(r))}</div>`).join('')
 }
 function catalog() {
   const q=Core.find(models,$('search').value,group,fav)

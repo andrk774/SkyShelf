@@ -26,7 +26,12 @@ for(const r of channels){
     sources.add(url)
   }
   assert(r.sources.some(s=>/\.(dji|djicdn)\.com$/.test(new URL(s).hostname)),key)
-  if(['paper','estimate'].includes(r.kind))assert(r.sources.some(s=>!/\.(dji|djicdn)\.com$/.test(new URL(s).hostname)),key)
+  if(['nominal','related'].includes(r.kind)){
+    assert(r.note,key)
+    assert.match(data.size(r),/^≈/,key)
+  }
+  if(r.pitch)assert(r.scope,key)
+  if(['paper','estimate','nominal','related'].includes(r.kind))assert(r.sources.some(s=>!/\.(dji|djicdn)\.com$/.test(new URL(s).hostname)),key)
   assert.doesNotMatch(data.detail(r,url=>url),/undefined|NaN|Infinity/)
   byKind[r.kind]=(byKind[r.kind]||0)+1
 }
@@ -49,9 +54,52 @@ assert.deepEqual(get('Matrice 5T').find(r=>r.format==='ИК').mm,[10.24,8.192])
 assert.deepEqual(get('Mini 3')[0].mm,[9.652608,7.239456])
 assert.equal(get('Mavic 2 Zoom')[0].pixels,get('Phantom 3 Professional')[0].pixels)
 assert.notDeepEqual(get('Mavic 2 Zoom')[0].mm,get('Phantom 3 Professional')[0].mm)
-assert.equal(get('Phantom 3 Advanced')[0].kind,'disputed')
+const fc300s=get('Phantom 3 Advanced')[0]
+assert.equal(fc300s.kind,'paper')
+assert.deepEqual(fc300s.mm,[6.16,4.62])
+assert.equal(fc300s.sources.filter(url=>url.includes('doi.org/10.3390/')).length,2)
+assert.match(fc300s.note,/6,317 × 4,738/)
+const [visible,ir]=get('Mavic 2 Enterprise Advanced')
+assert.equal(visible.kind,'estimate')
+assert.equal(visible.pixels,'8000×6000')
+assert.equal(visible.pitch,0.8)
+assert.deepEqual(visible.mm,[6.4,4.8])
+assert.match(visible.note,/IMX586/)
+assert.deepEqual(ir.mm,[7.68,6.144])
+assert.deepEqual(get('Osmo Pocket 4P').map(r=>r.mm),[[13.11,9.83],[10.07,7.56]])
+assert(get('Osmo Pocket 4P').every(r=>r.scope==='Сенсор 4∶3'))
+assert.deepEqual(get('Mavic 4 Pro')[0].mm,[17.8176,11.8784])
+assert.deepEqual(get('Zenmuse Z3')[0].mm,get('Zenmuse X3')[0].mm)
+assert.deepEqual(get('Mavic 3TA').map(r=>r.kind),['related','related','grid'])
+assert.equal(get('Zenmuse XT2').find(r=>r.format!=='ИК').pitch,1.9)
+assert(get('Zenmuse L3').every(r=>!r.pitch))
+for(const name of ['Matrice 5T','Matrice 5TD']){
+  assert.equal(get(name).filter(r=>r.pitch===8).length,1)
+  assert(get(name).filter(r=>r.pitch===8).every(r=>r.format==='ИК'))
+}
+const [lw,lh]=get('Lito 1')[0].mm
+assert(Math.abs(lw*lh-29)<1e-6)
+assert(Math.abs(lw/lh-4/3)<1e-6)
 assert.deepEqual(get('Zenmuse X7').map(r=>r.mm),[[23.5,15.7],[23.5,12.5]])
 assert.deepEqual(get('Zenmuse P1').map(r=>r.mm),[[35.9,24],[34,19]])
-assert.equal(get('Avata 360').length,2)
-assert(get('Avata 360').every(r=>!r.pitch))
+for(const name of ['Avata 360','Osmo 360']){
+  assert.equal(get(name).length,2)
+  for(const module of get(name)){
+    assert.equal(module.pixels,'4000×4000')
+    assert.match(module.mode,/8K/)
+    assert.deepEqual(module.mm,[9.6,9.6])
+  }
+}
+assert(get('Osmo 360 II').every(r=>r.kind==='related'&&!r.pitch&&!r.pixels))
+for(const name of ['Osmo Action 6','Osmo Nano']){
+  const [photo,video]=get(name)
+  assert.notEqual(photo.pitch,2.4)
+  assert.equal(video.pitch,2.4)
+  assert.match(video.mode,/Видео 4K/)
+}
+assert.deepEqual(get('Osmo Action 6')[1].mm,[9.216,9.216])
+assert.deepEqual(get('Osmo Nano')[1].mm,[9.216,6.912])
+assert.equal(get('Osmo Action 5 Pro')[0].pitch,1.2)
+assert.deepEqual(get('Pocket 2')[0].mm,[7.3728,5.5296])
+assert(data.detail(get('Avata 2')[0],(url,label)=>label).includes('airpixels.com'))
 console.log('Camera catalogue',keys.size,'records,',sources.size,'references',byKind)

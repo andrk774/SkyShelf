@@ -69,21 +69,28 @@ const SkySensors=(()=>{
   const article=id=>'https://pmc.ncbi.nlm.nih.gov/articles/PMC'+id+'/'
   const doi=id=>'https://doi.org/'+id
   const dc=slug=>'https://dronecompare.org/dji-'+slug+'/'
-  const attribution='Для строк со ссылкой DroneCompare (dronecompare.org) использованы данные о шаге пикселя по лицензии CC BY 4.0. Размеры рассчитаны в SkyShelf.'
+  const air=slug=>'https://www.airpixels.com/drones/dji-'+slug
+  const x3Dimensions=dji+'fr/mobile/zenmuse-x3'
+  const z3Sensor=dji+'media-center/announcements/dji-introduces-first-integrated-aerial-zoom-camera'
+  const attribution='Для строк со ссылкой DroneCompare (dronecompare.org) использованы данные о шаге пикселя или площади сенсора по лицензии CC BY 4.0. Размеры рассчитаны в SkyShelf.'
   const licence='https://creativecommons.org/licenses/by/4.0/'
   const labels={
     dji:'Размеры DJI', paper:'Данные публикации', grid:'Расчёт по данным DJI',
-    estimate:'Оценка по стороннему источнику', disputed:'Расхождение источников', missing:'Размеры не подтверждены'
+    estimate:'Расчёт по сторонним данным', nominal:'Справочная оценка', related:'Оценка по родственной камере',
+    disputed:'Расхождение источников', missing:'Размеры не подтверждены'
   }
   const channels=[],other={}
   const devices=new Map()
-  // pixels is the output photograph or the native detector grid, never interpolated IR.
+  // Keep the readout of each module separate from stitched or upscaled output.
+  const approximate=row=>!!row.pitch||['nominal','related'].includes(row.kind)
+  const basis=row=>[labels[row.kind],row.scope].filter(Boolean).join(' · ')
   function add(name,channel,format,pixels,source,info={},mode='Фото'){
     const model='DJI '+name
     const row={model,channel,format,pixels,mode,kind:'missing',...info}
     row.sources=[...new Set([source,...(info.refs||[])])]
     delete row.refs
     if(row.pitch){
+      if(!row.scope)row.scope=format==='ИК'?'Сетка детектора':'Сетка кадра'
       const [w,h]=pixels.split('×').map(Number)
       row.mm=[w,h].map(n=>Math.round(n*row.pitch*1000)/1e6)
     }
@@ -94,7 +101,10 @@ const SkySensors=(()=>{
   const official=(w,h,...refs)=>({mm:[w,h],kind:'dji',refs})
   const paper=(w,h,...refs)=>({mm:[w,h],kind:'paper',refs})
   const grid=(pitch,...refs)=>({pitch,kind:'grid',refs})
-  const estimate=(pitch,url)=>({pitch,kind:'estimate',refs:[url]})
+  const estimate=(pitch,...refs)=>({pitch,kind:'estimate',refs})
+  const nominal=(w,h,slug,note='В базе Air Pixels указаны номинальные размеры. Метод измерения не приведён.')=>
+    ({mm:[w,h],kind:'nominal',refs:[air(slug)],note})
+  const related=(w,h,note,...refs)=>({mm:[w,h],kind:'related',note,refs})
   const thermal=(name,source,pitch=12,pixels='640×512',info=grid(pitch))=>
     add(name,'Тепловизор','ИК',pixels,source,info,'Штатное разрешение')
   const main='Основная',wide='Широкоугольная',medium='Средняя телекамера',tele='Телекамера'
@@ -140,27 +150,55 @@ const SkySensors=(()=>{
   }
   add('Mavic 3 Classic','Hasselblad',mft,h20,support('mavic-3-classic'),estimate(3.3,dc('mavic-3-classic')))
   const m4=specs('mavic-4-pro')
-  add('Mavic 4 Pro','Hasselblad',mft,p100,m4)
+  add('Mavic 4 Pro','Hasselblad',mft,p100,m4,{
+    ...estimate(1.45,'https://www.techinsights.com/blog/dji-mavic-4-pro-main-camera-sensor-omnivision-100-mp-device-essentials-folder'),
+    note:'TechInsights указала шаг пикселя после разборки основной камеры OmniVision. Оценка для кадра 100 Мп без масштабирования. Полные границы сенсора неизвестны.'
+  })
   add('Mavic 4 Pro',medium,inch13,p48,m4,estimate(1.2,dc('mavic-4-pro')))
   add('Mavic 4 Pro',tele,inch15,p50,m4,estimate(1,dc('mavic-4-pro')))
-  add('O3 Air Unit',main,'1/1,7″','',support('o3-air-unit'),{},'Видео')
+  add('O3 Air Unit',main,'1/1,7″','',support('o3-air-unit'),{
+    ...related(7.6,5.7,'PCMag и Oscar Liang связывают модуль с Avata. Номинал взят из Air Pixels для Avata. Область видеозаписи O3 неизвестна.',
+      'https://www.pcmag.com/news/diy-drones-get-an-upgrade-with-dji-o3-air-unit-camera',
+      'https://oscarliang.com/dji-o3-air-unit/',air('avata')),scope:'Сенсор'
+  },'Видео')
   for(const name of ['O4 Air Unit','O4 Wide Air Unit','O4 Air Unit Pro']){
-    add(name,main,name.endsWith('Pro')?inch13:half,'3840×2880',specs('o4-air-unit'),{},'Видео 4K 4∶3')
+    const pro=name.endsWith('Pro')
+    add(name,main,pro?inch13:half,'3840×2880',specs('o4-air-unit'),pro?{
+      ...related(9.6,7.2,'В обзоре PetaPixel указан тот же модуль, что у Avata 2. Размеры взяты из Air Pixels для Avata 2. Кроп записи 4K не измерен.',
+        'https://petapixel.com/2025/01/13/djis-o4-air-unit-pro-for-fpv-drones-promises-much-better-image-quality/',air('avata-2')),scope:'Сенсор'
+    }:{
+      refs:['https://blog.dronetrader.com/dji-o4-air-unit/','https://oscarliang.com/dji-o4-wide-air-unit/'],
+      note:'Для Standard и Wide отмечен общий сенсор. Размеры версии Pro к ним неприменимы. Для 4K нужен шаг пикселя с привязкой к области считывания.'
+    },'Видео 4K 4∶3')
   }
   add('FPV',main,small,'3840×2160',support('dji-fpv'),{
     ...grid(1.55),note:'Только кадр 16∶9 при условии считывания 1∶1. Полная площадь сенсора неизвестна.'},'Фото 16∶9')
-  add('Avata',main,'1/1,7″',p12,support('avata'))
-  add('Avata 2',main,inch13,p12,specs('avata-2'))
+  add('Avata',main,'1/1,7″',p12,support('avata'),{
+    ...nominal(7.6,5.7,'avata'),scope:'Сенсор',
+    note:'Air Pixels приводит справочный размер сенсора. В FAQ DJI указан шаг Quad Bayer 1,6 мкм. Для выходного кадра 12 Мп соответствие 1∶1 не подтверждено.'
+  })
+  add('Avata 2',main,inch13,p12,specs('avata-2'),nominal(9.6,7.2,'avata-2'))
   for(const name of ['Neo','Neo 2']){
     const slug=name==='Neo'?'neo':'neo-2'
     add(name,main,half,p12,specs(slug),estimate(name==='Neo'?1.55:1.5,dc(slug)))
   }
   add('Flip',main,inch13,p48,specs('flip'),estimate(1.2,dc('flip')))
-  add('Lito 1',main,half,'8000×6000',specs('lito-1'))
+  const litoArea=29 // mm², rounded in DroneCompare. Assume a 4:3 active rectangle.
+  add('Lito 1',main,half,'8000×6000',specs('lito-1'),{
+    kind:'nominal',refs:[dc('lito-1')],mm:[Math.sqrt(litoArea*4/3),Math.sqrt(litoArea*3/4)],scope:'Оценка по площади',
+    note:'DroneCompare приводит площадь 29 мм². Стороны рассчитаны при условии, что вся активная область имеет пропорции 4∶3, как фото 48 Мп. Шаг пикселя неизвестен.'
+  })
   add('Lito X1',main,inch13,p48,specs('lito-x1'),estimate(1.2,dc('lito-x1')))
   for(const [name,slug] of [['Avata 360','avata-360'],['Osmo 360','360'],['Osmo 360 II','360-2']]){
-    for(const side of ['A','B'])add(name,'Модуль '+side,'1/1,1″','',specs(slug),{
-      note:'Разрешение сшитой панорамы не определяет число пикселей отдельной матрицы.'},'Панорама')
+    const known=slug!=='360-2'
+    const info=known?{
+      ...grid(2.4,slug==='360'?dji+'360':dji+'avata-360/faq'),scope:'Сетка одного модуля',
+      note:'В режиме 8K для одного квадратного модуля указано 4000 пикселей по высоте. Шаг 2,4 мкм относится к видеорежиму. Размер сшитой панорамы в расчёте не используется.'
+    }:{
+      ...related(9.6,9.6,'ZOL сообщает о сохранении характеристик сенсоров Osmo 360. Для ориентира приведена сетка первого поколения при шаге 2,4 мкм. Число строк до сшивки у II поколения отдельно не подтверждено.',
+        'https://dcdv.zol.com.cn/1231/12315677.html','https://www.techradar.com/cameras/360-cameras/dji-osmo-360-ii-review',dji+slug,dji+'360'),scope:'Сетка предыдущего поколения'
+    }
+    for(const side of ['A','B'])add(name,'Модуль '+side,'1/1,1″',known?'4000×4000':'',specs(slug),info,'Панорама 8K')
   }
 
   add('Phantom 3 Standard',main,small,p12,support('phantom-3-standard'),{
@@ -168,12 +206,18 @@ const SkySensors=(()=>{
     note:'Расчёт по шагу пикселя из раздела 3.2 статьи. Точные границы активной области не подтверждены.'
   })
   add('Phantom 3 Advanced','FC300S',small,p12,support('phantom-3-adv'),{
-    kind:'disputed',refs:[doi('10.53093/mephoj.1176847')],
-    note:'В таблице 1 указаны 6,317 × 4,738 мм. Для кадра 4000 × 3000 при указанном там же шаге 1,56 мкм получается 6,24 × 4,68 мм. Границы активной области не уточнены.'
+    ...paper(6.16,4.62,doi('10.3390/rs11030265'),doi('10.3390/drones4030049'),doi('10.53093/mephoj.1176847')),
+    note:'Первые две работы дают одинаковые размеры для Phantom 3 Advanced и FC300S. В третьей работе таблица 1 указывает 6,317 × 4,738 мм, а её шаг 1,56 мкм даёт 6,24 × 4,68 мм. Эти значения исключены из сравнения.'
   })
   add('Phantom 3 Professional','FC300X',small,p12,support('phantom-3-pro'),paper(6.16,4.62,article(6749681)))
-  add('Phantom 3 4K',main,small,p12,'https://dl.djicdn.com/downloads/phantom_3_4k/20170711/Phantom_3_4K_User_Manual_EN.pdf#page=55')
-  add('Phantom 3 SE',main,small,p12,'https://dl.djicdn.com/downloads/phantom_3/User%20Manual/Phantom_3_SE_User_Manual_v1.0_en.pdf#page=45')
+  add('Phantom 3 4K',main,small,p12,'https://dl.djicdn.com/downloads/phantom_3_4k/20170711/Phantom_3_4K_User_Manual_EN.pdf#page=55',{
+    ...paper(6.317,4.738,doi('10.3390/rs11030248')),scope:'Фокальная плоскость',
+    note:'Авторы указывают эти размеры для Phantom 3 4K. Шаг 1,57 мкм для кадра 4000 × 3000 даёт 6,28 × 4,71 мм. Границы снимка не уточнены.'
+  })
+  add('Phantom 3 SE',main,small,p12,'https://dl.djicdn.com/downloads/phantom_3/User%20Manual/Phantom_3_SE_User_Manual_v1.0_en.pdf#page=45',{
+    refs:['https://commons.wikimedia.org/wiki/File:Barrio_Butarque.jpg'],
+    note:'В EXIF снимка FC300SE указаны 3,61 мм и эквивалент 20 мм. Округлённые фокусные расстояния и угол обзора 94° не позволяют точно определить размеры.'
+  })
   add('Phantom 4',main,small,p12,support('phantom-4'),paper(6.17,4.60,article(10384031)))
   add('Phantom 4 Advanced',main,large,p20,support('phantom-4-adv'),{
     ...paper(13.2,8.8,article(9803766)),
@@ -184,13 +228,17 @@ const SkySensors=(()=>{
   add('Phantom 4 RTK','Основная · FC6310R',large,p20,support('phantom-4-rtk'),paper(13.2,8.8,article(8662460)))
 
   const osmoPro=dji+'osmo-pro-and-raw'
-  add('Inspire 1','Zenmuse X3',small,p12,support('inspire-1'),official(6.17,4.55,dji+'zenmuse-x3'))
-  add('Zenmuse X3',main,small,p12,dji+'zenmuse-x3',official(6.17,4.55,support('inspire-1')))
+  add('Inspire 1','Zenmuse X3',small,p12,support('inspire-1'),official(6.17,4.55,x3Dimensions))
+  add('Zenmuse X3',main,small,p12,x3Dimensions,official(6.17,4.55,support('inspire-1')))
   add('Osmo','Zenmuse X3 · FC350H',small,p12,support('osmo'),{
-    ...official(6.17,4.55,dji+'zenmuse-x3',doi('10.24850/j-tyca-13-05-04')),
+    ...official(6.17,4.55,x3Dimensions,doi('10.24850/j-tyca-13-05-04')),
     note:'Размеры приведены по спецификации Zenmuse X3. Для версии FC350H DJI отдельно указывает только формат.'
   })
-  add('Osmo+','X3 Zoom · FC350Z',small,p12,support('osmo-plus'))
+  add('Osmo+','X3 Zoom · FC350Z',small,p12,support('osmo-plus'),{
+    ...related(6.17,4.55,'По данным The Verge, в Osmo+ установлен сенсор исходной Osmo. Размеры приведены по Zenmuse X3. Ширину FC350Z также подтверждает база OpenSfM.',
+      'https://www.theverge.com/circuitbreaker/2016/8/25/12639676/dji-osmo-plus-handheld-stabilized-camera-optical-zoom',x3Dimensions,
+      'https://github.com/mapillary/OpenSfM/commit/891e10cb018590c583d9706c3055a7e2a0f4c2f1'),scope:'Сенсор'
+  })
   add('Osmo+','X3 Zoom · FC350Z',small,'3840×2160',support('osmo-plus'),
     paper(6.17,3.47,'https://vfxcamdb.com/dji-osmo-plus/'),'Видео 16∶9')
   for(const [camera,inspire,osmo] of [['X5','Inspire 1 Pro','Osmo Pro'],['X5R','Inspire 1 RAW','Osmo RAW']]){
@@ -207,7 +255,10 @@ const SkySensors=(()=>{
   },'Фото 16∶9')
   add('Zenmuse X7',main,'Super 35','6016×4008',support('zenmuse-x7'),official(23.5,15.7))
   add('Zenmuse X7',main,'Super 35','',support('zenmuse-x7'),official(23.5,12.5),'Видео · максимальная область')
-  add('Zenmuse Z3','Зум',small,p12,specs('zenmuse-z3'))
+  add('Zenmuse Z3','Зум',small,p12,specs('zenmuse-z3'),{
+    ...official(6.17,4.55,z3Sensor,support('inspire-1'),x3Dimensions),scope:'Сенсор',
+    note:'DJI подтверждает общий сенсор Sony у Z3 и штатной камеры Inspire 1. Размеры взяты из спецификации Zenmuse X3. Если пресс-релиз DJI от 14 июля 2016 года не открывается, выберите на сайте регион США.'
+  })
   add('Zenmuse Z30','Зум','1/2,8″','1920×1080','https://dl.djicdn.com/downloads/Z30/20190906/Z30_User_Manual_EN.pdf#page=14',estimate(2.9,doi('10.3390/rs14194954')))
   add('Inspire 3','Zenmuse X9-8K Air','Полный кадр','8192×5456',specs('inspire-3'),estimate(4.39,dc('inspire-3')))
   add('Ronin 4D','Zenmuse X9-6K','Полный кадр','6008×3168',support('ronin-4d'),official(35.7,18.8,dji+'ronin-4d'),'Видео 6K')
@@ -225,14 +276,18 @@ const SkySensors=(()=>{
   // Промышленные дроны. Для тепловизоров указана исходная сетка детектора.
   const m2eSource=support('mavic-2-enterprise')
   const m2eaSource=support('mavic-2-enterprise-advanced')
-  add('Mavic 2 Enterprise','Камера с зумом',small,p12,m2eSource)
+  add('Mavic 2 Enterprise','Камера с зумом',small,p12,m2eSource,
+    related(6.17,4.55,'Newsshooter указывает ту же камеру, что у Mavic 2 Zoom. Размеры приведены по таблице 2 исследования Zoom.',
+      'https://www.newsshooter.com/2018/10/29/dji-mavic-2-enterprise/',doi('10.5194/isprs-archives-XLIII-B2-2020-399-2020')))
   add('Mavic 2 Enterprise Dual','Видимый свет',small,'4056×3040',m2eSource,paper(6.17,4.55,doi('10.3390/drones6100277')))
   thermal('Mavic 2 Enterprise Dual',m2eSource,12,'160×120',{
     ...grid(12),note:'DJI увеличивает снимок до 640×480 или 640×360. Для расчёта взята сетка детектора 160×120.'
   })
   add('Mavic 2 Enterprise Advanced','Видимый свет',half,'8000×6000',m2eaSource,
-    {kind:'disputed',refs:[article(10384031),doi('10.5194/isprs-archives-XLVI-5-W1-2022-251-2022')],
-      note:'В первой работе указаны 6,4 × 3,6 мм для снимка 4∶3. Шаг пикселя из второй работы даёт около 6,49 × 4,87 мм. Область считывания не уточнена.'})
+    {...estimate(0.8,'https://drdrone.ca/blogs/drone-news-drone-help-blog/mavic2-enterprise-advanced-review',
+       'https://www.sony.com.cn/content/sonyportal/zh-cn/cms/newscenter/techonology/2018/20180723-1.html',air('mavic-2-enterprise-advanced'),
+       article(10384031),doi('10.5194/isprs-archives-XLVI-5-W1-2022-251-2022')),
+      note:'DrDrone указывает Sony IMX586. Расчёт по шагу Sony совпадает с Air Pixels. Размер 6,4 × 3,6 мм из первой статьи имеет пропорции 16∶9. Оценка 6,49 × 4,87 мм из второй воспроизводится по округлённому эквивалентному фокусному расстоянию. Модель сенсора DJI не подтвердила.'})
   thermal('Mavic 2 Enterprise Advanced',m2eaSource)
 
   const m3Enterprise=enterprise('mavic-3-enterprise')
@@ -243,8 +298,10 @@ const SkySensors=(()=>{
   add('Mavic 3T',tele,half,p12,m3Enterprise,official(6.4,4.8,m3Sensors))
   thermal('Mavic 3T',m3Enterprise,12,'640×512',official(7.68,6.144,m3Sensors))
   const m3taSpecs='https://enterprise.dji.com/fr/mobile/mavic-3-enterprise/specs'
-  add('Mavic 3TA',wide,half,'8000×6000',m3taSpecs)
-  add('Mavic 3TA',tele,half,p12,m3taSpecs)
+  const visible3ta=related(6.4,4.8,'Heliguy указывает те же камеры видимого света, что у Mavic 3T. Размеры взяты из таблицы DJI для 3T. Тепловизоры у моделей разные.',
+    'https://www.heliguy.com/blogs/posts/dji-mavic-3-thermal-advanced-vs-dji-mavic-3-thermal/',m3Sensors)
+  add('Mavic 3TA',wide,half,'8000×6000',m3taSpecs,visible3ta)
+  add('Mavic 3TA',tele,half,p12,m3taSpecs,visible3ta)
   thermal('Mavic 3TA',m3taSpecs,8)
 
   const m3Multi='https://ag.dji.com/mavic-3-m/specs'
@@ -271,17 +328,19 @@ const SkySensors=(()=>{
   const dock2Specs=enterprise('dock-2')
   const dock2Manual='https://dl.djicdn.com/downloads/DJI_Dock_2/User_Manual/20260312/DJI_Dock_2_user_manual_en.pdf#page=15'
   add('Matrice 3D',wide,mft,h20,dock2Specs,grid(3.3,dock2Manual))
-  add('Matrice 3D',tele,half,p12,dock2Specs)
-  add('Matrice 3TD',wide,'1/1,32″',p48,dock2Specs)
-  add('Matrice 3TD',tele,half,p12,dock2Specs)
+  add('Matrice 3D',tele,half,p12,dock2Specs,nominal(6.4,4.8,'matrice-3d'))
+  add('Matrice 3TD',wide,'1/1,32″',p48,dock2Specs,nominal(9.6,7.2,'matrice-3td',
+    'Air Pixels приводит 9,6 × 7,2 мм и формат 1/1,3″. У DJI указан формат 1/1,32″. Номинальную оценку нужно уточнить по модулю.'))
+  add('Matrice 3TD',tele,half,p12,dock2Specs,nominal(6.4,4.8,'matrice-3td'))
   thermal('Matrice 3TD',dock2Specs)
 
   const m4Comparison='https://enterprise-insights.dji.com/blog/dji-matrice-4-enterprise-efficiency-and-accuracy-comparison-zenmuse-p1'
   const dock3Cameras='https://enterprise.dji.com/dock-3'
   for(const name of ['Matrice 4E','Matrice 4T','Matrice 4D','Matrice 4TD']){
+    const slug=name.toLowerCase().replace(' ','-')
     const source=enterprise(name.endsWith('D')?'dock-3':'matrice-4-series')
     if(name.includes('4T')){
-      add(name,wide,inch13,p48,source)
+      add(name,wide,inch13,p48,source,nominal(9.6,7.2,slug))
     }else{
       add(name,wide,mft,h20,source,name==='Matrice 4E'?grid(3.3,m4Comparison):{
         ...grid(3.3,m4Comparison,dock3Cameras),
@@ -289,8 +348,11 @@ const SkySensors=(()=>{
       })
     }
     const pitchSource=dc('matrice-4-enterprise')
-    add(name,medium,inch13,p48,source,name==='Matrice 4E'?estimate(1.22,pitchSource):{})
-    add(name,tele,inch15,p50,source,name==='Matrice 4E'?estimate(1.07,pitchSource):{})
+    add(name,medium,inch13,p48,source,name==='Matrice 4E'?{
+      ...estimate(1.22,pitchSource,air(slug)),
+      note:'Шаг из DroneCompare даёт оценку для кадра 48 Мп. Air Pixels приводит номинальные 9,6 × 7,2 мм. Разницу с другими моделями серии следует проверить калибровкой.'
+    }:nominal(9.6,7.2,slug))
+    add(name,tele,inch15,p50,source,name==='Matrice 4E'?estimate(1.07,pitchSource):nominal(8.8,6.6,slug))
     if(name.includes('4T')) thermal(name,source)
   }
   add('Matrice 4T','Телекамера · 40 мм',inch15,'4096×3072',enterprise('matrice-4-series'),{
@@ -299,9 +361,14 @@ const SkySensors=(()=>{
   },'Фото из исследования')
   for(const name of ['Matrice 5T','Matrice 5TD']){
     const source=enterprise(name==='Matrice 5T'?'matrice-5t':'dock-4')
-    add(name,wide,'1/0,98″',p50,source)
-    add(name,medium,'1/1,28″',p50,source)
-    add(name,tele,inch15,p50,source)
+    const manual5t='https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/matrice-5t/UM/20261120/DJI_Matrice_5T_User_Manual_v1.0_en.pdf#page=107'
+    const visible={
+      refs:name==='Matrice 5T'?[dc('matrice-5t'),manual5t]:[dc('matrice-5td')],
+      note:'У трёх видимых каналов одинаковое разрешение и разные оптические форматы. Шаг 8 мкм относится только к тепловизору.'
+    }
+    add(name,wide,'1/0,98″',p50,source,visible)
+    add(name,medium,'1/1,28″',p50,source,visible)
+    add(name,tele,inch15,p50,source,visible)
     thermal(name,source,8,'1280×1024')
   }
 
@@ -327,9 +394,14 @@ const SkySensors=(()=>{
     add('Zenmuse H20N',channel,'ИК','640×512',h20nSpecs,h20Thermal,'Штатное разрешение')
   }
   const h30Specs=enterprise('zenmuse-h30-series')
+  const h30Manual='https://dl.djicdn.com/downloads/zenmuse_h30_series/20240802/Zenmuse_H30_Series_User_Manual_v1.0_en.pdf#page=5'
   for(const name of ['Zenmuse H30','Zenmuse H30T']){
-    add(name,wide,inch13,p48,h30Specs)
-    add(name,'Камера с зумом','1/1,8″','7328×5496',h30Specs)
+    const reference='matrice-400-h30t'
+    const dimensions=(w,h,note)=>name==='Zenmuse H30T'?nominal(w,h,reference,note):
+      related(w,h,'Для H30 и H30T указаны общие характеристики видимых каналов. Оценка по H30T. '+note,h30Manual,air(reference))
+    add(name,wide,inch13,p48,h30Specs,dimensions(9.6,7.2,'Размеры из справочника Air Pixels для 48 Мп.'))
+    add(name,'Камера с зумом','1/1,8″','7328×5496',h30Specs,dimensions(7.18,5.32,
+      'Пропорции из Air Pixels немного отличаются от 4∶3. Границы кадра 40 Мп неизвестны.'))
   }
   add('Zenmuse H30T',wide,inch13,'4032×3024',h30Specs,estimate(2.4,doi('10.26240/heal.ntua.33781')),'Фото 12 Мп')
   thermal('Zenmuse H30T',h30Specs,12,'1280×1024')
@@ -337,7 +409,10 @@ const SkySensors=(()=>{
   add('Zenmuse L1','Картографическая RGB',large,p20,support('zenmuse-l1'),official(13.13,8.76,help('3639',true)))
   add('Zenmuse L2','Картографическая RGB',mft,h20,enterprise('zenmuse-l2'),grid(3.3,'https://enterprise.dji.com/zenmuse-l2'))
   for(const number of [1,2]){
-    add('Zenmuse L3','Картографическая RGB № '+number,mft,p100,enterprise('zenmuse-l3'))
+    add('Zenmuse L3','Картографическая RGB № '+number,mft,p100,enterprise('zenmuse-l3'),{
+      refs:['https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/zenmuse-l3/white_paper/20260818/Zenmuse_L3_Operational_White_Paper_v1.0.pdf#page=18'],
+      note:'DJI описывает раздельное считывание 12K и объединение 2 × 2 для 6K. Совпадение разрешения с Mavic 4 Pro не подтверждает совпадение шага пикселя.'
+    })
   }
   for(const name of ['Zenmuse XT','Zenmuse XT2']){
     const source=name==='Zenmuse XT'?specs('zenmuse-xt'):support('zenmuse-xt2')
@@ -345,20 +420,58 @@ const SkySensors=(()=>{
       add(name,'Тепловизор','ИК',pixels,source,grid(17),'Версия '+pixels)
     }
   }
-  add('Zenmuse XT2','Видимый свет','1/1,7″','',support('zenmuse-xt2'),{},'Фото 12 Мп')
+  add('Zenmuse XT2','Видимый свет','1/1,7″',p12,support('zenmuse-xt2'),{
+    ...estimate(1.9,article(10383833)),note:'Шаг и разрешение видимого канала взяты из таблицы 4. У обоих вариантов тепловизора шаг 17 мкм.'
+  },'Фото 12 Мп')
   add('Osmo Action',main,small,p12,support('osmo-action'),estimate(1.5345,doi('10.5194/isprs-archives-XLIII-B2-2020-63-2020')))
-  add('Action 2',main,'1/1,7″',p12,support('dji-action-2'))
-  add('Osmo Action 3',main,'1/1,7″',p12,support('osmo-action-3'))
-  add('Osmo Action 4',main,inch13,'3648×2736',specs('osmo-action-4'))
-  add('Osmo Action 5 Pro',main,inch13,'7296×5472',specs('osmo-action-5-pro'))
-  add('Osmo Action 6',main,'1/1,1″','7168×5376',specs('osmo-action-6'))
-  add('Osmo Nano',main,inch13,'6880×5160',specs('nano'))
-  add('Osmo Pocket',main,small,p12,specs('osmo-pocket'))
-  add('Pocket 2',main,'1/1,7″','9216×6912',specs('pocket-2'))
-  add('Osmo Pocket 3',main,large,'3840×2160',specs('osmo-pocket-3'),{},'Фото 16∶9')
-  add('Osmo Pocket 4',main,large,'7680×4320',specs('osmo-pocket-4'),{},'Фото 16∶9')
-  add('Osmo Pocket 4P',wide,large,'7680×4320',specs('osmo-pocket-4p'),{},'Фото 16∶9')
-  add('Osmo Pocket 4P',medium,'1/1,28″','',specs('osmo-pocket-4p'))
+  for(const [name,slug] of [['Action 2','dji-action-2'],['Osmo Action 3','osmo-action-3']]){
+    add(name,main,'1/1,7″',p12,support(slug),{
+      refs:['https://www.gizmochina.com/2022/09/15/dji-osmo-action-3-new-improved-waterproof-design-long-battery-life-launched/'],
+      note:'По данным Gizmochina, у Action 2 и Action 3 общий сенсор. DJI указывает формат 1/1,7″ и снимок 4000 × 3000. Шаг активной сетки неизвестен.'
+    })
+  }
+  add('Osmo Action 4',main,inch13,'3648×2736',specs('osmo-action-4'),{
+    ...grid(2.4,dji+'osmo-action-4','https://www.redsharknews.com/dji-osmo-action-4-just-announced-with-2.5hr-battery-life-and-a-whole-new-sensor'),note:'DJI приводит эквивалентный шаг 2,4 мкм. Оценка для снимка 10 Мп при соответствии одного выходного пикселя одному объединённому.'
+  })
+  add('Osmo Action 5 Pro',main,inch13,'7296×5472',specs('osmo-action-5-pro'),{
+    ...estimate(1.2,'https://dcdv.zol.com.cn/900/9006719.html','https://www.gsmarena.com/xiaomi_14_pro-12643.php',dji+'osmo-action-5-pro'),
+    note:'ZOL указывает тот же сенсор, что у основной камеры Xiaomi 14 Pro. Для фото принят шаг из спецификации GSMArena. Эквивалентные 2,4 мкм из описания DJI к 40 Мп не применялись.'
+  })
+  add('Osmo Action 6',main,'1/1,1″','7168×5376',specs('osmo-action-6'),{
+    note:'Фото 4∶3 занимает часть квадратной матрицы. Для отдельной оценки видеорежима выберите 4K Custom.'
+  })
+  add('Osmo Action 6',main,'1/1,1″','3840×3840',specs('osmo-action-6'),{
+    ...grid(2.4,support('osmo-action-6'),dji+'osmo-action-6'),
+    note:'Оценка квадратного видео при считывании 1∶1 по объединённым пикселям. Стабилизация и изменение масштаба могут менять охват.'
+  },'Видео 4K Custom')
+  add('Osmo Nano',main,inch13,'6880×5160',specs('nano'),{
+    note:'Шаг из описания 4K не переносится на фото 35 Мп. Отдельная оценка доступна для видео.'
+  })
+  add('Osmo Nano',main,inch13,'3840×2880',specs('nano'),{
+    ...grid(2.4,dji+'nano'),note:'Условная оценка при считывании 1∶1. В сноске 6 DJI указаны 4K, 30 кадров/с, D-Log M и ISO 100. Кроп и масштабирование неизвестны.'
+  },'Видео 4K 4∶3 · 30 к/с')
+  add('Osmo Pocket',main,small,p12,specs('osmo-pocket'),estimate(1.55,
+    'https://www.cined.com/dji-osmo-pocket-tiny-3-axis-stabilized-camera-with-4k-60fps-recording/',
+    'https://www.heliguy.com/blogs/posts/first-look-at-dji-osmo-pocket/'))
+  add('Pocket 2',main,'1/1,7″','9216×6912',specs('pocket-2'),{
+    ...estimate(0.8,'https://www.igeekphone.com/dji-pocket-2-review-ptz-4k-camera-in-your-pocket/',
+      'https://www.asus.com/mobile-handhelds/phones/zenfone/zenfone-8/techspec/'),
+    note:'iGeekPhone предполагает, что установлен IMX686. ASUS указывает для этого сенсора шаг 0,8 мкм в режиме 64 Мп. Шаг 1,6 мкм относится к 16 Мп. DJI модель сенсора не подтвердила.'
+  })
+  add('Osmo Pocket 3',main,large,'3840×2160',specs('osmo-pocket-3'),{
+    ...estimate(3.2,'https://baijiahao.baidu.com/s?id=1780780489012908277','https://dcdv.zol.com.cn/1122/11220381.html'),
+    note:'ZOL приводит эквивалентный шаг. Оценка только для кадра 16∶9 без цифрового зума и изменения масштаба.'
+  },'Фото 16∶9')
+  add('Osmo Pocket 4',main,large,'7680×4320',specs('osmo-pocket-4'),{
+    refs:[dji+'osmo-pocket-4p/faq'],
+    note:'Для кадра 16∶9 неизвестны границы считывания. В сравнении с Pocket 4 DJI указывает, что у Pocket 4P новый сенсор.'
+  },'Фото 16∶9')
+  const pocket4p=(w,h)=>({
+    ...paper(w,h,'https://www.cined.com/camera-database/?camera=Osmo-Pocket-4P'),scope:'Сенсор 4∶3',
+    note:'CineD приводит размеры сенсора целиком. Границы отдельного кадра 16∶9 не указаны.'
+  })
+  add('Osmo Pocket 4P',wide,large,'7680×4320',specs('osmo-pocket-4p'),pocket4p(13.11,9.83),'Фото 16∶9')
+  add('Osmo Pocket 4P',medium,'1/1,28″','',specs('osmo-pocket-4p'),pocket4p(10.07,7.56))
 
   // No fixed shooting sensor. Navigation and obstacle sensors are out of scope.
   for(const name of ['Inspire 2','Matrice 100','Matrice 200','Matrice 200 V2','Matrice 210','Matrice 210 V2',
@@ -374,8 +487,8 @@ const SkySensors=(()=>{
   function size(row){
     if(!row.mm)return row.kind==='disputed'?'Данные расходятся':'Нет размеров в мм'
     const [w,h]=row.mm
-    const value=n=>row.format===mft&&Number.isInteger(n)?n.toFixed(1).replace('.',','):number(n,row.pitch&&row.format!=='ИК'?2:3)
-    return (row.pitch?'≈ ':'')+value(w)+' × '+value(h)+' мм'
+    const value=n=>row.format===mft&&Number.isInteger(n)?n.toFixed(1).replace('.',','):number(n,approximate(row)&&row.format!=='ИК'?2:3)
+    return (approximate(row)?'≈ ':'')+value(w)+' × '+value(h)+' мм'
   }
   const describe=row=>[row.channel,row.mode,row.format,row.pixels&&row.pixels.replace('×',' × ')+' пикс.'].filter(Boolean).join(' · ')
   function sourceLabel(url){
@@ -385,19 +498,22 @@ const SkySensors=(()=>{
     if(hostname==='dronecompare.org')return 'DroneCompare'
     if(hostname==='arxiv.org')return 'arXiv · рис. 6'
     if(hostname==='vfxcamdb.com')return 'VFX Camera Database'
+    if(url===z3Sensor)return 'DJI · пресс-релиз (США)'
+    if(url===x3Dimensions)return 'DJI · Zenmuse X3'
     if(hostname==='support.dji.com')return 'DJI · '+new URL(url).searchParams.get('customId')
-    if(hostname==='dl.djicdn.com')return 'DJI · PDF'
+    if(hostname==='dl.djicdn.com'||hostname==='terra-1-g.djicdn.com')return 'DJI · PDF'
     if(hostname==='enterprise-insights.dji.com')return 'DJI · исследование'
-    return 'DJI · характеристики'
+    if(hostname.endsWith('.dji.com'))return 'DJI · характеристики'
+    return hostname.replace(/^www\./,'')
   }
   function detail(row,link){
     const pitch=row.pitch?' · шаг '+number(row.pitch,4)+' мкм':''
     const note=row.note||(!row.mm?'Для этой камеры проверенных размеров в миллиметрах нет.':'')
     return `<div class="sensorData"><p>${describe(row)}</p><b>${size(row)}</b>
-      <div>${labels[row.kind]}${pitch}</div>${note?'<p>'+note+'</p>':''}
+      <div>${basis(row)}${pitch}</div>${note?'<p>'+note+'</p>':''}
       <div class="sensorRefs">${row.sources.map(url=>link(url,sourceLabel(url))).join(' ')}</div></div>`
   }
-  const method='Сравниваются указанные области съёмки. Знак ≈ означает расчёт по шагу квадратного пикселя и разрешению без пересчёта масштаба. Кадр может занимать часть матрицы. Дюймовый формат не определяет точную ширину и высоту. Для измерений по снимку нужна калибровка.'
+  const method='Знак ≈ отмечает расчёты и справочные оценки. Размер сетки кадра получен по шагу пикселя при условии считывания без изменения масштаба. Кадр может занимать лишь часть матрицы. Дюймовый формат не определяет точные размеры. Для измерений по снимку нужна калибровка.'
   function metric(a,b){
     const area=([w,h])=>w*h
     const ratio=area(a)/area(b)
@@ -420,7 +536,7 @@ const SkySensors=(()=>{
     function render(){
       const mm=selections.map(s=>s.read())
       const manual=selections.some(s=>!s.current().mm)
-      const approx=selections.some(s=>s.current().pitch)
+      const approx=selections.some(s=>approximate(s.current()))
       const note=(manual?'Есть ручные данные. ':'')+(approx?'Сравнение по оценке. ':'')
       result.innerHTML=mm.every(Boolean)?note+metric(...mm):'Для сравнения площадей нужны обе пары размеров в миллиметрах.'
     }
@@ -465,7 +581,7 @@ const SkySensors=(()=>{
     }
     render()
   }
-  return {channels,other,rowsFor,labels,size,detail,describe,method,attribution,licence,mount}
+  return {channels,other,rowsFor,labels,approximate,basis,size,detail,describe,method,attribution,licence,mount}
 })()
 if(typeof module==='object'&&module.exports)module.exports=SkySensors
 </script>
