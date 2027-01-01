@@ -273,7 +273,7 @@
   const normalize=s=>s.toLowerCase().replaceAll('ё','е').trim()
   function search(){
     const words=normalize($('finder').value).split(/\s+/)
-    const match=shortcuts.filter(row=>words.every(w=>normalize(row.join(' ')).includes(w)))
+    const match=shortcuts.filter(row=>words.every(w=>normalize(row.join(' ')+' '+(window.skyLabel?.(row[1])||'')).includes(w)))
     $('matches').innerHTML=match.map(([id,label])=>`<div class="row">${btn(id,label,'','text')}<button data-pin="${id}" aria-pressed="${pins.includes(id)}" aria-label="Закрепить · ${label}">${pins.includes(id)?'★':'☆'}</button></div>`).join('')||'<p>Совпадений нет. Попробуйте другое слово.</p><button id="clearFinder">Сбросить поиск</button>'
   }
   function recommend(){

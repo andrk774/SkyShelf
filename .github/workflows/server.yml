@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: python3 -m unittest server.tests.test_deployment server.tests.test_replica
+      - run: python3 -m unittest server.tests.test_deployment server.tests.test_replica server.tests.test_folder_sync
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
@@ -33,6 +33,8 @@ jobs:
           python server/setup.py --host 127.0.0.1
           docker compose ps
           curl --fail --cacert SkyShelf-CA.crt https://127.0.0.1:8443/health
+      - name: Verify the media volume using temporary tables
+        run: docker compose exec -T app python - < server/tests/objects.py
       - name: Exercise two accounts via HTTPS and WebSocket
         env:
           SKY_TEST_URL: https://127.0.0.1:8443

@@ -221,3 +221,9 @@ small,.hint{display:block;font-size:13px;font-weight:400;color:var(--muted)}
   .comparison table,.comparison small{font-size:12px}
   .comparison thead th{vertical-align:top}
 }
+
+.spacePicker{display:grid;gap:6px;padding:4px 0 12px}
+.spacePicker label{display:grid;gap:5px;font-size:12px}
+.spacePicker select,.spacePicker button{color:var(--night);width:100%;min-height:36px}
+.entryVersion{border-top:1px solid #8291a444;padding:14px 0;overflow-wrap:anywhere}
+.entryVersion p{white-space:pre-wrap;margin:6px 0}

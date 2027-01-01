@@ -32,7 +32,37 @@ const pages={
   firmware:'Прошивки',sessions:'Устройства',users:'Пользователи'
 }
 const emptyData=()=>({flights:[],files:[],routes:[],sessions:[],users:[]})
-let fileRevision=null
+let fileRevision=null,space='family'
+const spaceLabels={family:'Семья',work:'Работа'}
+const inSpace=item=>(item.workspace??'family')===space
+function switchSpace(){
+  if(!account||space===el('space').value)return
+  space=el('space').value
+  try{sessionStorage.setItem('skySpace.'+account.id,space)}catch{}
+  closeModal()
+  planner?.destroy()
+  planner=null
+  el('routePlanner').replaceChildren()
+  el('view').replaceChildren()
+  data.flights=[]
+  data.files=[]
+  data.routes=[]
+  fileRevision=null
+  showPage(page)
+  reloadAll().catch(fail)
+  notice('Пространство «'+spaceLabels[space]+'»')
+}
+el('space').onchange=switchSpace
+function versionDate(row){
+  const d=new Date(row.changed_at)
+  if(!Number.isFinite(+d))return 'Дата неизвестна'
+  const utc=d.toISOString().slice(0,19).replace('T',' ')+' UTC'
+  if(!row.source_zone)return utc+' · пояс не передан'
+  try{
+    const local=d.toLocaleString('ru-RU',{timeZone:row.source_zone,dateStyle:'medium',timeStyle:'medium'})
+    return local+' · '+row.source_zone+' · '+utc
+  }catch{return utc+' · '+row.source_zone}
+}
 let data=emptyData(), query='', page='overview', account, token, socket, planner, upload, previewUrl
 let syncing=false, registering=false, retryTimer, noticeTimer, generation=0, dialogVersion=0
 const versions={}, refreshTimers=new Map()
@@ -81,6 +111,13 @@ async function api(path,method='GET',body,publicAccess=false,binary=false,proof=
   if(!publicAccess) {
     if(!token)throw abort()
     headers.Authorization='Bearer '+token
+    if(path==='flights'||path==='routes'||path.endsWith('/edit')){
+      headers['X-Sky-Workspace']=space
+      if(method==='POST'){
+        const zone=Intl.DateTimeFormat().resolvedOptions().timeZone
+        if(zone)headers['X-Sky-Time-Zone']=zone
+      }
+    }
   }
   if(body!==undefined)headers['Content-Type']='application/json'
   if(proof)headers['X-Sky-Confirmation']=proof
@@ -159,6 +196,9 @@ function disconnect() {
   if(socket){socket.onclose=null;socket.close();socket=null}
   remember(null)
   token=null
+  if(account)try{sessionStorage.removeItem('skySpace.'+account.id)}catch{}
+  space='family'
+  el('space').value=space
   account=null
   data=emptyData()
   fileRevision=null
@@ -180,6 +220,9 @@ function enter(secret,user) {
   token=secret
   remember(secret)
   account=user
+  space='family'
+  try{if(sessionStorage.getItem('skySpace.'+user.id)==='work')space='work'}catch{}
+  el('space').value=space
   resetIdle()
   el('myName').textContent=user.username
   el('avatar').textContent=user.username[0].toUpperCase()
@@ -243,7 +286,7 @@ async function refresh(resource) {
       if(session!==generation||versions[resource]!==id)return
       if(!delta.reset&&Array.isArray(delta.items)&&Array.isArray(delta.removed)){
         const changed=new Set([...delta.items,...delta.removed].map(f=>f.id))
-        data.files=delta.items.concat(data.files.filter(f=>!changed.has(f.id)))
+        data.files=delta.items.filter(inSpace).concat(data.files.filter(f=>!changed.has(f.id)))
         fileRevision=delta.revision
         display()
         return
@@ -259,7 +302,7 @@ async function refresh(resource) {
       cursor=part.after
       if(cursor&&seen.has(cursor))throw Error('Сервер повторил страницу архива.')
       seen.add(cursor)
-      data.files=items
+      data.files=items.filter(inSpace)
       display()
     }while(cursor)
     if(Number.isSafeInteger(base))fileRevision=base
@@ -267,8 +310,8 @@ async function refresh(resource) {
   }
   const result=await api(resource)
   if(versions[resource]!==id)return
-  data[resource]=result
-  if(resource==='routes')planner?.setRoutes(result)
+  data[resource]=['flights','routes'].includes(resource)?result.filter(inSpace):result
+  if(resource==='routes')planner?.setRoutes(data.routes)
   if((page==='overview'&&['flights','files'].includes(resource))||page===resource||
      resource==='files'&&['media','firmware'].includes(page))render()
 }
@@ -306,7 +349,7 @@ function showPage(next,overlay) {
   if(page==='routes'){
     if(!planner){
       planner=window.Planner.mount(el('routePlanner'),{
-        userId:account.id,routes:data.routes,rows:overlay?.rows,overlayName:overlay?.name,
+        userId:space==='work'?account.id+'.work':account.id,routes:data.routes,rows:overlay?.rows,overlayName:overlay?.name,
         onSave:async(name,points)=>{
           const result=await api('routes','POST',{name,points})
           refresh('routes').catch(fail)
@@ -404,7 +447,11 @@ function results() {
 }
 function panelList() {
   const heading=page==='firmware'?'Название или SHA-256':'Название, проект или дата'
-  if(el('filter')?.dataset.list===page){results();return}
+  if(el('filter')?.dataset.list===page){
+    if(page==='flights')el('view').querySelector('.totals').outerHTML=totals()
+    results()
+    return
+  }
   el('view').innerHTML=`
     ${page==='flights'?totals():''}
     <div class="line"><div class="searchBox">${icon('search')}<input type="search" id="filter" data-list="${page}" aria-label="Поиск" placeholder="${heading}"></div><small id="found"></small></div>
@@ -431,7 +478,7 @@ function sessions() {
     <p>Завершите неизвестные сеансы. Для повторного входа потребуется подтверждение личности.</p>
     <div class="members">${data.sessions.map(s=>`<div class="member">
       <div><b>${esc(s.device)}</b><small>${s.new_device?'Новое имя устройства · ':''}Вход ${date(s.created_at)} · до ${date(s.expires_at)}</small></div>
-      <div class="toolbar">${action('device','Название','',s.id)}${s.current?'<span class="stamp">Этот браузер</span>':action('revoke','Завершить','',s.id,'danger')}</div>
+      <div class="toolbar">${action('device','Название','',s.id)}${action('zone',s.source_zone||'Часовой пояс','',s.id)}${s.current?'<span class="stamp">Этот браузер</span>':action('revoke','Завершить','',s.id,'danger')}</div>
       </div>`).join('')}</div></div>`
 }
 function render() {
@@ -544,12 +591,17 @@ async function flight(id) {
   const version=modal('Запись полёта','Получаем телеметрию…',true)
   const f=await api('flights/'+encodeURIComponent(id))
   if(version!==dialogVersion)return
+  if(!inSpace(f)){
+    closeModal()
+    await refresh('flights')
+    throw Error('Запись перемещена в другое пространство.')
+  }
   const gps=f.rows.some(p=>p[1]!==null)
   el('modalTitle').textContent=f.name
   el('modalBody').innerHTML=`<small>${date(f.started_ms)} · точек ${format(f.points)}</small>
     ${cards([['Длительность',elapsed(f.duration_s)],['Путь',meters(f.distance_m)],['Высота макс.',format(f.max_altitude_m,' м')],['Скорость макс.',format(f.max_speed_ms,' м/с')]])}
     ${batteryPlot(f)}
-    <div class="toolbar">${action('share','Доступ к отчёту','',f.id)}${f.revision?action('rename','Изменить сведения','',f.id):''}</div>
+    <div class="toolbar">${action('share','Доступ к отчёту','',f.id)}${f.revision?action('rename','Изменить сведения','',f.id)+action('versions','История версий','',f.id):''}</div>
     ${gps?'':'<small>Нет координат GPS. Сохранить можно только CSV.</small>'}
     <div class="line"><div class="toolbar">${gps?action('map','Карта','location','','primary'):''}
       ${action('csv','CSV','download')}${gps?action('gpx','GPX','download'):''}</div>
@@ -581,8 +633,8 @@ function importCSV() {
     try{rows=Core.parseCsv(await file.text())}
     catch{throw Error('Файл не соответствует CSV SkyShelf. Проверьте заголовок, порядок времени и координаты.')}
     if(version!==dialogVersion)throw abort()
-    await api('flights','POST',{name,rows})
-    notice('Запись доступна в журнале')
+    const saved=await api('flights','POST',{name,rows})
+    notice(inSpace(saved)?'Запись доступна в журнале':'Эта запись уже есть в пространстве «'+spaceLabels[saved.workspace]+'»')
     await refresh('flights')
   })
 }
@@ -636,6 +688,7 @@ function addFile() {
       req.open('POST','/api/files?kind='+kind)
       req.responseType='json'
       req.setRequestHeader('Authorization','Bearer '+token)
+      req.setRequestHeader('X-Sky-Workspace',space)
       req.upload.onprogress=e=>{
         if(e.lengthComputable)progress.value=e.loaded/e.total*100
       }
@@ -652,7 +705,8 @@ function addFile() {
       req.send(form)
     })
     let message='Файл доступен в архиве'
-    if(makePoster&&saved?.id){
+    if(saved&&!inSpace(saved))message='Файл уже есть в пространстве «'+spaceLabels[saved.workspace]+'»'
+    else if(makePoster&&saved?.id){
       const jpeg=await createFrame(source)
       if(session!==generation)throw abort()
       if(jpeg){
@@ -729,6 +783,52 @@ function resetIdle(){
 }
 for(const event of ['keydown','pointerdown','wheel'])document.addEventListener(event,resetIdle,{passive:true})
 const handlers={
+  moveSpace:()=>{
+    drawer(false)
+    const target=space==='work'?'family':'work'
+    const items=['flights','routes','files'].flatMap(resource=>data[resource].map(row=>({resource,row})))
+    modal('Перенести в «'+spaceLabels[target]+'»',items.length?`<form>
+      <p>Поиск, карта и обзор показывают записи выбранного пространства внутри вашего аккаунта. Права доступа к записям сохраняются.</p>
+      <label>Из пространства «${spaceLabels[space]}»<select id="moveItem">${items.map(({row,resource},i)=>
+        `<option value="${i}">${pages[row.kind||resource]} · ${esc(row.name)} · ${date(row.created_at||row.started_ms)}</option>`).join('')}</select></label>
+      <button type="submit" class="primary">Перенести</button></form>`:'<p>В этом пространстве пока нет записей.</p>')
+    if(items.length)formAction(async()=>{
+      const {resource,row}=items[Number(el('moveItem').value)]
+      await api('workspace','POST',{resource,key:row.id,source:space,target})
+      if(resource==='routes'||resource==='flights'){
+        planner?.destroy()
+        planner=null
+        el('routePlanner').replaceChildren()
+        if(page==='routes')showPage('overview')
+      }
+      await refresh(resource)
+      notice('Перенесено в «'+spaceLabels[target]+'»')
+    })
+  },
+  zone:id=>{
+    const current=data.sessions.find(item=>item.id===id)
+    if(!current)return
+    modal('Часовой пояс устройства',`<form><label>${esc(current.device)}
+      <input id="deviceZone" maxlength="64" placeholder="Asia/Yekaterinburg" value="${esc(current.source_zone)}"></label>
+      <p>Укажите зону IANA для следующих изменений из этого сеанса. Если устройство передаёт свой пояс, сервер использует его. Очистите поле, чтобы сбросить настройку.</p>
+      <button type="submit" class="primary">Сохранить</button></form>`)
+    formAction(async()=>{
+      await api('sessions/'+encodeURIComponent(id)+'/zone','PATCH',{zone:el('deviceZone').value.trim()||null})
+      await refresh('sessions')
+    })
+  },
+  versions:async id=>{
+    const version=modal('История версий','Загружаем сведения…')
+    const rows=await api('flights/'+encodeURIComponent(id)+'/versions')
+    if(version!==dialogVersion)return
+    el('modalBody').innerHTML='<p>Последние 100 изменений. Выбранный вариант можно проверить перед сохранением.</p>'+rows.map((row,i)=>
+      `<section class="entryVersion"><b>${row.conflict?'Конфликт с версией':'Версия'} ${esc(row.revision)} · ${esc(row.name)}</b>
+       <small>${row.author?esc(row.author)+' · '+esc(row.device):'Старая запись · автор неизвестен · дата создания'}</small>
+       <small>${esc(versionDate(row))}</small><p>${esc(row.note)}</p>
+       <button type="button" data-choose="${i}">Взять за основу</button></section>`).join('')
+    for(const b of el('modalBody').querySelectorAll('[data-choose]'))
+      b.onclick=()=>handlers.rename(id,null,rows[Number(b.dataset.choose)]).catch(fail)
+  },
   handoffs:async()=>{
     const offers=await api('handoffs')
     modal('Передача проекта',`<p>На принятие даётся 24 часа. После подтверждения полёты с координатами и общими заметками перейдут к получателю. Прежний владелец потеряет доступ на сервере. Старые разрешения на просмотр закроются. Копии на устройствах останутся.</p>
@@ -854,10 +954,16 @@ const handlers={
     }
     reportTimer=setTimeout(recheck,15000)
   },
-  rename:async id=>{
+  rename:async (id,button,chosen)=>{
+    const version=dialogVersion
     const f=await api('flights/'+encodeURIComponent(id))
-    modal('Сведения о выезде',`<form><label>Название<input required maxlength="100" id="flightName" value="${esc(f.name)}"></label>
-      <label>Общая заметка<input id="flightNote" maxlength="1000" value="${esc(f.note)}"></label>
+    if(version!==dialogVersion)return
+    if(!inSpace(f))throw Error('Запись перемещена. Обновите список.')
+    const draft=chosen||f
+    modal('Сведения о выезде',`<form><label>Название<input required maxlength="100" id="flightName" value="${esc(draft.name)}"></label>
+      <label>Общая заметка<input id="flightNote" maxlength="1000" value="${esc(draft.note)}"></label>
+      ${chosen?`<p>Сейчас сохранено · ${esc(f.name)} · ${esc(f.note)}</p>`:''}
+      ${action('versions','История версий','',id)}
       <p>Версия ${f.revision}. Наблюдатели увидят изменённое название.</p><button type="submit" class="primary">Сохранить</button></form>`)
     formAction(async()=>{
       await api('flights/'+encodeURIComponent(id)+'/edit','POST',{name:el('flightName').value,note:el('flightNote').value,revision:f.revision})

@@ -171,7 +171,7 @@ def logout(user=Depends(current)):
 @api.get('/sessions')
 def devices(user=Depends(current)):
     with db() as conn:
-        return conn.execute('''SELECT id, device, id=%s AS "current",created_at,expires_at,new_device FROM sessions
+        return conn.execute('''SELECT id, device, id=%s AS "current",created_at,expires_at,new_device,source_zone FROM sessions
                                WHERE owner=%s AND expires_at>now() ORDER BY created_at DESC''',
                             (user['sid'],user['id'])).fetchall()
 

@@ -7,7 +7,13 @@ from html import escape
 import json
 from pathlib import Path
 import re
+import subprocess
 import unicodedata
+
+if __package__:
+    from . import research_evidence as evidence
+else:
+    import research_evidence as evidence
 
 ASSETS = Path(__file__).resolve().parents[1] / "app/src/main/assets"
 FIELDS = "rights claim citation edition reference challenge decision review accessed checked sourceKind judgment parentID id".split()
@@ -216,7 +222,7 @@ def changes_html(releases):
             table(rows) + "<h3>Разбор по пунктам</h3>" + "".join(details))
 
 
-def report(catalog=(), decisions=()):
+def report(catalog=(), decisions=(), repositories=None):
     data = read(ASSETS / "research-data.json")
     firmware = read(ASSETS / "firmware.json")
     samples = data["apps"]
@@ -227,21 +233,13 @@ def report(catalog=(), decisions=()):
            "<title>SkyShelf · Охват APK</title><style>body{max-width:70rem;margin:auto;padding:1rem;"
            "font:16px system-ui;color:#162c42}table{border-collapse:collapse;width:100%}td{padding:.45rem;"
            "border:1px solid #bcd;overflow-wrap:anywhere}tr:first-child{background:#dceffa;font-weight:bold}"
-           "meter{width:40%}</style><h1>Охват выборки APK</h1>",
+           "meter{width:40%}th{text-align:left;padding:.4rem}details{margin:.9rem 0}"
+           "summary{cursor:pointer;color:#004d74}code{overflow-wrap:anywhere}"
+           "@media(max-width:700px){table{display:block;overflow-x:auto}}</style><h1>Охват выборки APK</h1>",
            f"<p>В research-data.json изучено {len(samples)} APK. Полный перечень выпусков неизвестен.</p>"]
     for app in sorted(set(x["app"] for x in samples)):
         out.append(bar(app + " · доля выборки", sum(x["app"] == app for x in samples), len(samples)))
-    refs = defaultdict(list)
-    for row in firmware:
-        if row["android"] and not row["android"].startswith("Pilot"):
-            refs[row["android"]].append(row["name"] + " · " + row["date"])
-    versions = {v for _, v in builds}
-    out += ["<h2>Упоминания Android в firmware.json</h2><p>Сравнение только по номеру версии. "
-            "В этих строках нет названия приложения и кода сборки. Даты относятся к прошивке. "
-            "DJI Pilot исключён из сравнения.</p>", bar("Совпадения номеров", len(versions.intersection(refs)), len(refs)),
-            table([("Android", "APK с таким номером", "Прошивка и дата")] +
-                  [(v, ", ".join(app for app, ver in builds if ver == v) or "Нет в выборке", ", ".join(rows))
-                   for v, rows in refs.items()])]
+    out.extend([evidence.coverage(samples, bar), evidence.repositories(repositories), evidence.credits(samples)])
     extra = {}
     for row in catalog:
         require(isinstance(row, dict) and all(isinstance(row.get(k), str) and row[k].strip()
@@ -273,12 +271,35 @@ def report(catalog=(), decisions=()):
                   [(r["name"], r["version"], r["date"], times.get(r["bin"]) or "—", r["bin"],
                     "Разные BIN" if len(ids[r["name"], r["version"]]) > 1 else "Один BIN") for r in firmware])]
     out.append(changes_html(release_changes(firmware, decisions)))
+    out.append(evidence.crosswalk())
     return "\n".join(out) + "</html>"
+
+
+def precision_report(inputs):
+    """Reuse the project's actual lab calculations in the local Node runtime."""
+    try:
+        rows = subprocess.run(["node", str(Path(__file__).with_name("research_precision.cjs"))],
+                              input=json.dumps(inputs, allow_nan=False), text=True, encoding="utf-8",
+                              capture_output=True, timeout=10, check=True)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError(exc.stderr.strip()[:300]) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Превышено время расчёта") from exc
+    return json.loads(rows.stdout)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
+    for action in ("check-study", "check-pdf"):
+        commands.add_parser(action).add_argument("path", type=Path)
+    module_cmd = commands.add_parser("modules", help="Сравнить обозначения в двух таблицах Phantom 3")
+    module_cmd.add_argument("left")
+    module_cmd.add_argument("right")
+    module_cmd.add_argument("--out", required=True)
+    precision = commands.add_parser("precision", help="Точность результатов учебных опытов")
+    precision.add_argument("--inputs")
+    precision.add_argument("--out", required=True)
     for action in ("list", "review", "verify", "coverage", "changes"):
         sub = commands.add_parser(action)
         if action in ("changes", "coverage"):
@@ -287,6 +308,7 @@ def main(argv=None):
             sub.add_argument("export")
         if action == "coverage":
             sub.add_argument("--catalog")
+            sub.add_argument("--repositories", help="Необязательная выгрузка GitHub API /orgs/dji-sdk/repos")
         if action == "changes":
             sub.add_argument("--pending", action="store_true", help="Заготовка решений по спорным пунктам")
         if action in ("review", "coverage", "changes"):
@@ -299,10 +321,32 @@ def main(argv=None):
         if action == "verify":
             sub.add_argument("reviews", nargs="+")
     args = parser.parse_args(argv)
-    if args.action in ("changes", "coverage"):
+    if args.action in ("check-study", "check-pdf"):
+        info = (evidence.check_document(args.path) if args.action == "check-pdf"
+                else evidence.check_study(args.path, read(ASSETS / "research-data.json")["apps"]))
+        print(json.dumps(info, ensure_ascii=False))
+        return
+    if args.action == "modules":
+        data = read(ASSETS / "research-data.json")
+        left, right = [read(x) if x.endswith(".json") else x for x in (args.left, args.right)]
+        result = json.dumps(dict(source=evidence.WIKI, rows=evidence.compare_modules(data, left, right)),
+                            ensure_ascii=False, indent=2)
+    elif args.action == "precision":
+        report_rows = precision_report(read(args.inputs) if args.inputs else {})
+        result = ('<!doctype html><html lang="ru"><meta charset="utf-8"><title>Пределы расчётов</title>'
+                  '<meta name="viewport" content="width=device-width">'
+                  '<style>body{max-width:72rem;margin:auto;padding:1rem;font:16px system-ui;color:#142942}'
+                  'td{padding:.5rem;border-bottom:1px solid #bcd}tr:first-child{background:#dfedff}'
+                  '@media(max-width:700px){table{display:block;overflow-x:auto}}</style>'
+                  '<h1>Пределы расчётов SkyShelf</h1><p>Синтетические данные. Шаг задания и округление '
+                  'показывают точность представления. Погрешность реальных датчиков неизвестна.</p>'
+                  + table([("Опыт", "Показатель", "Результат", "Шаг входа", "Предел вывода")] + report_rows)
+                  + '</html>')
+    elif args.action in ("changes", "coverage"):
         decisions = read(args.decisions) if args.decisions else []
         if args.action == "coverage":
-            result = report(read(args.catalog) if args.catalog else [], decisions)
+            result = report(read(args.catalog) if args.catalog else [], decisions,
+                            read(args.repositories) if args.repositories else None)
         else:
             releases = release_changes(read(ASSETS / "firmware.json"), decisions)
             rows = releases

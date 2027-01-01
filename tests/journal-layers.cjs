@@ -54,6 +54,9 @@ if(require.main===module)(async()=>{
     assert.throws(()=>J.geotiff(geoImage(le).slice(0,511)))
   }
   const data={...bounds,publisher:'Источник',url:'https://example.org/data',published:'2024-02-29',expires:'2025-01-01',sha256:'1'.repeat(64)}
+  const forecast={...data,issuedUTC:'2024-02-29T12:00:00+00:00',validUTC:'2024-12-31T23:00:00+00:00',expiresUTC:'2025-01-01T01:00:00+00:00'}
+  assert.match(J.layerInfo(forecast).label,/23:00 — 2025-01-01 01:00 UTC/)
+  assert.throws(()=>J.layerInfo({...forecast,expiresUTC:forecast.validUTC}))
   assert.match(J.layerInfo(data).label,/example.org · 2024-02-29 — 2025-01-01/)
   for(const mod of [{published:'2025-02-29'},{expires:'2024-01-01'},{url:'http://example.org'},{sha256:'bad'}])assert.throws(()=>J.layerInfo({...data,...mod}))
   const file=tileDatabase()

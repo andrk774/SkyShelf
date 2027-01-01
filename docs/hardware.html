@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>SkyShelf · Справочник по оборудованию DJI</title>
+<style>
+*{box-sizing:border-box}
+body{background:#091925;color:#edf7ff;font:16px/1.5 system-ui,sans-serif;margin:0}
+main{max-width:1080px;margin:auto;padding:clamp(15px,4vw,48px)}
+h1,h2,h3{line-height:1.16;letter-spacing:-.03em;margin:8px 0}
+h1{font-size:clamp(30px,5vw,52px)}
+h2{font-size:28px;margin-top:1.2em}
+h3{font-size:20px}
+p{color:#c6d7e7;max-width:82ch;margin:10px 0}
+a,b,output{color:#86f1d3}
+a{text-underline-offset:4px;display:inline-block;padding:6px 0;margin-right:12px}
+nav a{margin:6px 16px 12px 0}
+select,input[type=search]{display:block;width:100%;background:#112839;color:inherit;padding:12px;border:1px solid #618394;border-radius:10px;font:inherit;margin-top:5px}
+label{display:block;min-width:0}
+label:has([type=checkbox]){background:#0b202f;padding:12px;border-radius:8px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;vertical-align:middle;margin:0 8px 2px 0;accent-color:#81e9ce}
+:focus-visible{outline:3px solid #f9c774;outline-offset:3px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+article,.box{background:#102637;padding:20px;border-radius:16px;border:1px solid #365065;overflow-wrap:anywhere}
+small{display:block;color:#eecb91;margin:7px 0;font-size:14px}
+svg{width:100%;display:block;max-width:370px;margin:auto;color:#9baec4}
+svg text{font:14px system-ui;fill:#fff}
+#service{max-height:420px;overflow:auto}
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:15px;padding:12px 3px;border-bottom:1px solid #365065}
+time{white-space:nowrap;color:#9ddddd}
+[hidden]{display:none!important}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.row{font-size:14px}}
+</style>
+<main>
+<header><b>SKYSHELF　 /　СПРАВОЧНИК</b>
+<h1>Ваша техника DJI</h1>
+<p>Выберите точную версию устройства. Справочник работает без интернета. Для открытия официальных документов потребуется сеть. Номера страниц соответствуют счётчику PDF.</p></header>
+<nav><a href="#kit">Осмотр</a><a href="#firmware">Обновления</a><a href="#archive">Сервис</a></nav>
+<div id="kit" class="grid">
+<label>Найти аппарат<input type="search" id="query" placeholder="Например, Mini 3" autocomplete="off"></label>
+<label>Модель<select id="drone"></select></label>
+</div>
+<output id="matches"></output>
+<section id="details"></section>
+<h2 id="firmware">Изменения по странам</h2>
+<p>Выдержки из примечаний к версиям. Страна указывает, где применима функция. Записи относятся к дате выпуска и не служат рекомендацией к установке. Срок появления прошивки у конкретного владельца и доступность загрузки сегодня требуют отдельной проверки в приложении DJI.</p>
+<label>Страна применения<select id="country"><option value="JP">Япония</option><option value="US">США</option><option value="CA">Канада</option><option value="GB">Великобритания</option><option value="EASA">Страны EASA</option><option value="EU">Евросоюз</option><option value="RU">Россия</option></select></label>
+<div id="updates" class="box" aria-live="polite"></div>
+<h2 id="archive">Завершение обслуживания</h2>
+<p>Дата прекращения поддержки по региональной публикации DJI. Изготовление устройства могло завершиться раньше. Список включает камеры, подвесы и другое оборудование. Отсутствие строки не гарантирует доступность ремонта.</p>
+<div class="grid">
+<label>Устройство или серия<input type="search" id="term" placeholder="Например, Phantom" autocomplete="off"></label>
+<label>Регион справочного центра<select id="area"><option value="US">США</option><option value="JP">Япония</option><option value="RU">Россия</option></select></label>
+</div>
+<div class="box"><output id="total"></output><div id="service" tabindex="0" aria-label="Завершение сервиса"></div><div id="source"></div></div>
+</main>
+<script>
+'use strict'
+const pdf={"u12":"https://dl.djicdn.com/downloads/DJI_Air_3/RN/20250513/DJI_Air_3_Release_Notes_EN.pdf","u54":"https://dl.djicdn.com/downloads/phantom_4_pro/20231123/Phantom_4_Pro_V2.0_Release_Notes-EN.pdf","u57":"https://dl.djicdn.com/downloads/phantom_4_rtk/20230921/Phantom_4_RTK_Release_Notes_en_20230921.pdf","m149":"https://dl.djicdn.com/downloads/zenmuse+x7/20180718/Zenmuse+X7+User+Manual+EN+v1.4.pdf","m20":"https://dl.djicdn.com/downloads/DJI_Mini_2/202408/DJI_Mini_2_User_Manual_FR.pdf","m23":"https://dl.djicdn.com/downloads/DJI_Mini_4K/DJI_Mini_4K_User_Manual_v1.0_FR.pdf","m22":"https://dl.djicdn.com/downloads/DJI_Mini_3/UM/20250528/DJI_Mini_3_User_Manual_FR_v1.2.pdf","m18":"https://dl.djicdn.com/downloads/DJI_Mini_3_Pro/UM/202408/DJI_Mini_3_Pro_User_Manual_FR.pdf","m12":"https://dl.djicdn.com/downloads/DJI_Air_3/UM/20240627/DJI_Air_3_User_Manual_v1.6_FR.pdf","m13":"https://dl.djicdn.com/downloads/DJI_Air_2S/20240528UM/DJI_Air_2S_User_Manual_v1.0_FRV.pdf","m14":"https://dl.djicdn.com/downloads/Mavic_Air_2/20240528UM/Mavic_Air_2_User_Manual_v1.0_FR.pdf","m19":"https://dl.djicdn.com/downloads/Mavic_Mini/202408/Mavic_Mini_User_Manual_FR.pdf","m1":"https://dl.djicdn.com/downloads/DJI_Mavic_3_Pro/20240816/DJI_Mavic_3_Pro_User_Manual_FR.pdf","m3":"https://dl.djicdn.com/downloads/DJI_Mavic_3/20240723/DJI_Mavic_3_User_Manual_v2.0_FR.pdf","m5":"https://dl.djicdn.com/downloads/Mavic_2/202011/Mavic_2_Pro_Zoom_User_Manual_v1.2_FR.pdf","m7":"https://dl.djicdn.com/downloads/Mavic_2_Enterprise_Advanced/20210331/Mavic_2_Enterprise_Advanced_User_Manual_FR.pdf","m24":"https://dl.djicdn.com/downloads/Spark/Spark_User_Manual_v1.6_en.pdf","m57":"https://dl.djicdn.com/downloads/phantom_4_rtk/20230921/Phantom_4_RTK_User_Manual_v2.6_EN.pdf","m54":"https://dl.djicdn.com/downloads/phantom_4_pro/20211129/UM/Phantom_4_Pro_Pro_Plus_Series_User_Manual_FR.pdf","m61":"https://dl.djicdn.com/downloads/phantom_3/fr/Phantom_3_Advanced_User_Manual_v1.2_fr_160406.pdf","m60":"https://dl.djicdn.com/downloads/phantom_3/fr/Phantom_3_Professional_User_Manual_v1.2_fr_160406.pdf","m62":"https://dl.djicdn.com/downloads/phantom_3/User%20Manual/Phantom_3_Standard_User_Manual_v1.4_en.pdf","b20":"https://dl.djicdn.com/downloads/DJI_Mini_2/DJI_Mini_2_Disclaimer_and_Safety_Guidelines_12.pdf","b23":"https://dl.djicdn.com/downloads/DJI_Mini_4K/SG/DJI_Mini_4K_Safety_Guidelines_5-langs.pdf","b22":"https://dl.djicdn.com/downloads/DJI_Mini_3/SG/20250220/DJI_Mini_3_Safety_Guidelines_RC-N1_multi.pdf","b18":"https://dl.djicdn.com/downloads/DJI_Mini_3_Pro/SG/20230316/DJI_Mini_3_Pro_Safety_Guidelines_5_lan_v1.0.pdf","b12":"https://dl.djicdn.com/downloads/DJI_Air_3/SG/20250220/DJI_Air_3_Safety_Guidelines_DJI_RC_2_7langs.pdf","b13":"https://dl.djicdn.com/downloads/DJI_Air_2S/DJI_Air_2S_Disclaimer_and_Safety_Guidelines_v1.0_eu.pdf","b14":"https://dl.djicdn.com/downloads/Mavic_Air_2/Mavic_Air_2_In_the_Box_Disclaimer_and_Safety_Guidelines_eu_v1.2.pdf","b19":"https://dl.djicdn.com/downloads/Mavic_Mini/20191030/Mavic_Mini_Disclaimer_and_Safety_Guidelines_EK.pdf","b1":"https://dl.djicdn.com/downloads/DJI_Mavic_3_Pro/DJI_Mavic_3_Pro_DJI_RC_Pro_Safety_Guidelines-5.pdf","b3":"https://dl.djicdn.com/downloads/DJI_Mavic_3/DJI_Mavic_3_Cine_Safety_Guidelines_v1.0_5.pdf","b5":"https://dl.djicdn.com/downloads/Mavic_2/20180823/Mavic_2_Intelligent_Flight_Battery_Safety_Guidelines_EN.pdf","b7":"https://dl.djicdn.com/downloads/Mavic_2_Enterprise_Advanced/Mavic_2_Enterprise_Intelligent_Flight_Battery_Safety_Guidelines.pdf","b24":"https://dl.djicdn.com/downloads/Spark/20170719/Intelligent_Flight_Battery_Safety_Guidelines/Spark_Intelligent_Flight_Battery_Safety_Guidelines_V1.2_EU.pdf","b57":"https://dl.djicdn.com/downloads/phantom_4_pro/20170125/flight+battery+safety+guidelines/Phantom+4+Series+Intelligent+Flight+Battery+Safety+Guidelines+Eu.pdf","b54":"https://dl.djicdn.com/downloads/Phantom_4_Advanced/20170413/Intelligent_Flight_Battery_Safety_Guidelines/Phantom+4+Series+Intelligent+Flight+Battery+Safety+Guidelines_V1.0_EU.pdf","b61":"https://dl.djicdn.com/downloads/phantom_3/en/Phantom_3_Intelligent_Flight_Battery_Safety_Guidelines__en.pdf","b62":"https://dl.djicdn.com/downloads/phantom_3/en/Phantom_3_Intelligent_Flight_Battery_Safety_Guidelines__en.pdf","u18":"https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/mini-3-pro/RN/DJI_Mini_3_Pro_Release_Notes_EN.pdf","u20":"https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/mini-2/RN/20261020/DJI_Mini_2_Release_Notes_EN.pdf","u19":"https://dl.djicdn.com/downloads/Mavic_Mini/20211129/Mavic_Mini_Release_Notes_en.pdf","u13":"https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/air-2s/20261020/DJI_Air_2S_Release_Notes_en.pdf","u14":"https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/mavic-air-2/RN/20261020/Mavic_Air_2_Release_Notes_en.pdf","u3":"https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/mavic-3/RN/20260710/DJI_Mavic_3_Release_Notes_EN.pdf","u5":"https://terra-1-g.djicdn.com/6189933d30024fc1b331bffe4fe41837/mavic-2/RN/20261029/Mavic_2_Pro_Zoom_Release_Notes_en_20261029.pdf","u7":"https://dl.djicdn.com/downloads/Mavic_2_Enterprise_Advanced/20230921/Mavic_2_Enterprise_Advanced_Release_Notes_EN.pdf"}
+const eos=[{"US":"https://support.dji.com/help/content?customId=en-us03400007185&spaceId=34&re=US&lang=en&documentType=artical&paperDocType=paper","JP":"https://support.dji.com/help/content?customId=ja-jp03400007185&spaceId=34&re=JP&lang=ja&documentType=artical&paperDocType=paper"},{"US":[["RoboMaster S1","2026-12-31"],["RoboMaster EP","2026-12-31"],["RoboMaster EP Core","2026-12-31"],["Phantom 4 Multispectral","2026-12-31"],["Phantom 4 RTK","2026-12-31"],["Phantom 4 RTK SE","2026-12-31"],["Mavic 2 Enterprise Advanced","2026-12-31"],["Inspire2","2026-12-01"],["Zenmuse X4S","2026-12-01"],["Zenmuse X5S","2026-12-01"],["CrystalSky (7.85\" Ultra Brightness)","2026-12-01"],["CrystalSky (7.85\" High Brightness)","2026-12-01"],["CrystalSky (5.5\" High Brightness)","2026-12-01"],["DJI Smart Controller","2026-12-01"],["Tello IronMan","2026-12-01"],["Goggles","2026-12-01"],["Goggles RE","2026-12-01"],["FPV System","2026-12-01"],["MG-1S Advanced","2026-11-02"],["MG-1P","2026-11-02"],["MG-1P RTK","2026-11-02"],["DJI AGRAS T16","2026-11-02"],["DJI AGRAS T20","2026-11-02"],["Agriculture Solution Pack 1.0","2026-11-02"],["Agriculture Solution Pack 2.0","2026-11-02"],["Agriculture Solution Pack 3.0","2026-11-02"],["Osmo Action","2026-11-02"],["Phantom 4 Pro V2","2026-10-31"],["Datalink 3","2026-09-01"],["Zenmuse Z30","2026-09-01"],["Zenmuse XT S","2026-09-01"],["Manifold 2","2026-09-01"],["Mavic 2 Pro","2026-08-31"],["Osmo Mobile 3","2026-08-03"],["DJI OM 4","2026-08-03"],["Mavic 2 Enterprice Zoom","2026-05-29"],["Mavic 2 Enterprice Dual","2026-05-29"],["Matrice 600 Pro","2026-05-29"],["Mid-100","2026-04-30"],["Aeroscope Stationary","2026-04-15"],["Aeroscope Mobile","2026-04-15"],["Mavic Mini","2026-04-01"],["Mavic 2 Zoom","2026-03-31"],["E2000 Tuned Propulsion System","2026-03-31"],["E5000 Tuned Propulsion System","2026-03-31"],["E7000 Tuned Propulsion System","2026-03-31"],["Ronin-S","2026-03-05"],["DJI Osmo Pocket","2026-02-05"],["Matrice M200 V2","2026-01-30"],["Matrice M210 V2","2026-01-30"],["Matrice M210 RTK V2","2026-01-30"],["Zenmuse XT","2026-01-30"],["Zenmuse XT2","2026-01-30"],["DJI Lightbridge 2","2026-01-30"],["DJI Focus","2025-09-01"],["Phantom 4 Advanced / Phantom 4 Advanced +","2025-06-01"],["Phantom 4 Pro / Phantom 4 Pro+","2025-06-01"],["Mavic Pro Platinum","2025-04-30"],["Mavic Air","2025-01-01"],["Ronin-M","2024-12-13"],["Ronin-MX","2024-12-13"],["Spark","2024-10-01"],["Mavic Pro","2024-10-01"],["Osmo Mobile 2","2024-08-01"],["Matrice 600","2024-02-24"],["D-RTK","2024-02-24"],["Snail","2024-02-24"],["Matrice 200","2024-02-24"],["Matrice 210","2024-02-24"],["Matrice 210 RTK","2024-02-24"],["Matrice 100","2024-02-24"],["Mavic Pro Alpine White","2023-09-30"],["Phantom 4","2023-07-15"],["Phantom 4 Pro Obsidian Edition","2023-07-01"],["A2","2023-03-01"],["DataLink Pro","2023-03-01"],["Manifold","2023-03-01"],["Wind-4","2023-03-01"],["Wind-8","2023-03-01"],["Zenmuse Z3","2023-03-01"],["Inspire 1 V2.0","2023-02-15"],["Inspire 1","2023-02-15"],["Inspire 1 Pro","2023-02-15"],["Inspire 1 Pro Black","2023-02-15"],["Inspire 1 Raw","2023-02-15"],["ZENMUSE X3","2023-02-15"],["ZENMUSE X5","2023-02-15"],["ZENMUSE X5R","2023-02-15"],["MG-1S","2023-01-31"],["MG-1S RTK","2023-01-31"],["Osmo Mobile","2023-01-30"],["Osmo Mobile Silver","2023-01-30"],["Zenmuse M1","2023-01-30"],["Osmo+","2023-01-30"],["Osmo RAW","2023-01-30"],["Osmo Pro","2023-01-30"],["Phantom 3 Advanced","2023-01-05"],["Phantom 3 Pro","2023-01-05"],["Phantom 3 Standard","2023-01-05"],["Phantom 3 SE","2023-01-05"],["Ronin","2022-11-30"],["Osmo","2022-11-30"],["MG-1","2022-10-30"],["Phantom 2（2.4G）","2022-09-30"],["Phantom 3 4K","2022-09-30"],["Naza-H","2022-03-01"],["WooKong-M","2022-03-01"],["WooKong-H","2022-03-01"],["AVL 58 Video Transmitter","2022-03-01"],["DJI Lightbridge","2022-03-01"],["N1 Video Encoder","2022-03-01"],["DT7 & DR16 RC System","2022-03-01"],["iOSD MARK II","2022-03-01"],["iOSD Mini","2022-03-01"],["E305","2022-03-01"],["E310","2022-03-01"],["E1200 Standard / E1200 Pro","2022-03-01"],["Takyon Z660 / Z650 / Z14120 / Z425-M / Z415-M / Z318 / Z420","2022-03-01"],["Zenmuse H3-3D","2022-03-01"],["Zenmuse H4-3D","2022-03-01"],["Zenmuse H3-2D","2022-03-01"],["Zenmuse Z15","2022-03-01"],["Zenmuse Z15-GH4 (HD)","2022-03-01"],["Zenmuse Z15-5D","2022-03-01"],["Zenmuse Z15-N7","2022-03-01"],["Zenmuse Z15-A7","2022-03-01"],["Zenmuse Z15-G2","2022-03-01"],["Zenmuse Z15-BMPCC","2022-03-01"],["DJI Wind 2","2022-03-01"],["DJI Wind 1","2022-03-01"],["Spreading Wings S800","2022-03-01"],["Spreading Wings S900","2022-03-01"],["Spreading Wings S1000+","2022-03-01"],["Flame Wheel ARF KIT F550 / F450 / F330","2022-03-01"],["DJI XT Pro App","2022-03-01"],["Drone Speaker for DJI Wind Series","2022-03-01"],["DJI Supply Box","2022-03-01"],["Guidance","2022-03-01"],["CS-HS01","2022-03-01"],["Phantom 2 Vision","2021-03-08"],["Phantom 2 Vision Plus","2021-03-08"],["Zenmuse Z15-5D (5D2)","2021-03-08"],["Zenmuse Z15-5D (5D3)","2021-03-08"],["Zenmuse Z15-5N","2021-03-08"],["Zenmuse Z15-5R","2021-03-08"],["Zenmuse Z15-GH2","2021-03-08"],["Zenmuse Z15-GH3","2021-03-08"],["Spreading Wings S800 EVO","2021-03-08"],["E800","2021-03-08"],["E300","2021-03-08"],["E600","2021-03-08"],["Spreading Wings S1000","2021-03-08"],["Phantom 1","2019-02-01"],["Naza-M V1","2016-03-01"],["2.4Ghz Datalink","2016-03-01"],["ACE WayPoint","2015-12-01"],["900M Datalink","2015-12-01"],["Ace One","2015-12-01"]],"JP":[["RoboMaster S1","2026-12-31"],["RoboMaster EP","2026-12-31"],["RoboMaster EP Core","2026-12-31"],["Phantom 4 Multispectral","2026-12-31"],["Phantom 4 RTK","2026-12-31"],["Phantom 4 RTK SE","2026-12-31"],["Mavic 2 Enterprise Advanced","2026-12-31"],["Inspire2","2026-12-01"],["Zenmuse X4S","2026-12-01"],["Zenmuse X5S","2026-12-01"],["CrystalSky (7.85\" Ultra Brightness)","2026-12-01"],["CrystalSky (7.85\" High Brightness)","2026-12-01"],["CrystalSky (5.5\" High Brightness)","2026-12-01"],["DJI Smart Controller","2026-12-01"],["Tello IronMan","2026-12-01"],["Goggles","2026-12-01"],["Goggles RE","2026-12-01"],["FPV System","2026-12-01"],["MG-1S ADVANCED","2026-11-02"],["MG-1P","2026-11-02"],["MG-1P RTK","2026-11-02"],["DJI AGRAS T20","2026-11-02"],["Agriculture Solution Pack 1.0","2026-11-02"],["Agriculture Solution Pack 2.0","2026-11-02"],["Agriculture Solution Pack 3.0","2026-11-02"],["Osmo Action","2026-11-02"],["Phantom 4 Pro V2","2026-10-31"],["Datalink 3","2026-09-01"],["Zenmuse Z30","2026-09-01"],["Zenmuse XT S","2026-09-01"],["Manifold 2","2026-09-01"],["Mavic 2 Pro","2026-08-31"],["Osmo Mobile 3","2026-08-03"],["DJI OM 4","2026-08-03"],["Mavic 2 Enterprice Zoom","2026-05-29"],["Mavic 2 Enterprice Dual","2026-05-29"],["Matrice 600 Pro","2026-05-29"],["Mid-100","2026-04-30"],["Aeroscope Stationary","2026-04-15"],["Aeroscope Mobile","2026-04-15"],["Mavic Mini","2026-04-01"],["Mavic 2 Zoom","2026-03-31"],["E2000 Propulsion System","2026-03-31"],["E5000 Propulsion System","2026-03-31"],["E7000 Propulsion System","2026-03-31"],["Ronin-S","2026-03-05"],["DJI Osmo Pocket","2026-02-05"],["Matrice M200 V2","2026-01-30"],["Matrice M210 V2","2026-01-30"],["Matrice M210 RTK V2","2026-01-30"],["Zenmuse XT","2026-01-30"],["Zenmuse XT2","2026-01-30"],["DJI Lightbridge 2","2026-01-30"],["DJI Focus","2025-09-01"],["Phantom 4 Advanced / Phantom 4 Advanced +","2025-06-01"],["Phantom 4 Pro / Phantom 4 Pro+","2025-06-01"],["Mavic Pro Platinum","2025-04-30"],["Mavic Air","2025-01-01"],["Ronin-M","2024-12-13"],["Ronin-MX","2024-12-13"],["Spark","2024-10-01"],["Mavic Pro","2024-10-01"],["Osmo Mobile 2","2024-08-01"],["Matrice 600","2024-02-24"],["D-RTK","2024-02-24"],["Snail","2024-02-24"],["Matrice 200","2024-02-24"],["Matrice 210","2024-02-24"],["Matrice 210 RTK","2024-02-24"],["Matrice 100","2024-02-24"],["Mavic Pro Alpine White","2023-09-30"],["Phantom 4","2023-07-15"],["Phantom 4 Pro Obsidian Edition","2023-07-01"],["A2","2023-03-01"],["DataLink Pro","2023-03-01"],["Manifold","2023-03-01"],["Wind-4","2023-03-01"],["Wind-8","2023-03-01"],["Zenmuse Z3","2023-03-01"],["Inspire 1 V2.0","2023-02-15"],["Inspire 1","2023-02-15"],["Inspire 1 Pro","2023-02-15"],["Inspire 1 Pro Black","2023-02-15"],["Inspire 1 Raw","2023-02-15"],["Zenmuse X3","2023-02-15"],["Zenmuse X5","2023-02-15"],["Zenmuse X5R","2023-02-15"],["MG-1S","2023-01-31"],["MG-1S RTK","2023-01-31"],["Osmo Mobile","2023-01-30"],["Osmo Mobile Silver","2023-01-30"],["Zenmuse M1","2023-01-30"],["Osmo+","2023-01-30"],["Osmo RAW","2023-01-30"],["Osmo Pro","2023-01-30"],["Phantom 3 Advanced","2023-01-05"],["Phantom 3 Pro","2023-01-05"],["Phantom 3 Standard","2023-01-05"],["Phantom 3 SE","2023-01-05"],["Ronin","2022-11-30"],["Osmo","2022-11-30"],["MG-1","2022-10-30"],["Phantom 2（2.4G）","2022-09-30"],["Phantom 3 4K","2022-09-30"],["Phantom 4 中国・春節エディション","2022-09-30"],["Naza-H","2022-03-01"],["WooKong-M","2022-03-01"],["WooKong-H","2022-03-01"],["AVL58 5.8G ビデオトランスミッター","2022-03-01"],["DJI Lightbridge","2022-03-01"],["N1 ビデオエンコーダー","2022-03-01"],["DT7 & DR16 RCシステム","2022-03-01"],["iOSD MARK II","2022-03-01"],["iOSD Mini","2022-03-01"],["E305","2022-03-01"],["E310","2022-03-01"],["E1200 Pro / E1200 Standard","2022-03-01"],["Takyon Z660 / Z650 / Z14120 / Z425-M / Z415-M / Z318 / Z420","2022-03-01"],["Zenmuse H3-3D","2022-03-01"],["Zenmuse H4-3D","2022-03-01"],["Zenmuse H3-2D","2022-03-01"],["Zenmuse Z15","2022-03-01"],["Zenmuse Z15-GH4 (HD)","2022-03-01"],["Zenmuse Z15-5D","2022-03-01"],["Zenmuse Z15-N7","2022-03-01"],["Zenmuse Z15-A7","2022-03-01"],["Zenmuse Z15-G2","2022-03-01"],["Zenmuse Z15-BMPCC","2022-03-01"],["DJI Wind 2","2022-03-01"],["DJI Wind 1","2022-03-01"],["Spreading Wings S800","2022-03-01"],["Spreading Wings S900","2022-03-01"],["Spreading Wings S1000+","2022-03-01"],["Flame Wheel ARF KIT F550 / F450 / F330","2022-03-01"],["DJI XT Proアプリ","2022-03-01"],["DJI Windシリーズ搭載スピーカー","2022-03-01"],["DJI サプライボックス","2022-03-01"],["Guidance","2022-03-01"],["CS-HS01","2022-03-01"],["Phantom 2 Vision","2021-03-08"],["Phantom 2 Vision+","2021-03-08"],["Zenmuse Z15-5D (5D Mark II)","2021-03-08"],["Zenmuse Z15-5D (5D Mark III)","2021-03-08"],["Zenmuse Z15-5N","2021-03-08"],["Zenmuse Z15-5R","2021-03-08"],["Zenmuse Z15-GH2","2021-03-08"],["Zenmuse Z15-GH3","2021-03-08"],["Spreading Wings S800 EVO","2021-03-08"],["E800","2021-03-08"],["E300","2021-03-08"],["E600","2021-03-08"],["Spreading Wings S1000","2021-03-08"],["Phantom 1","2019-02-01"],["Naza-M V1","2016-03-01"],["2.4Ghz Datalink","2016-03-01"],["Ace Waypoint","2015-12-01"],["Datalink Pro (900M)","2015-12-01"],["Ace One","2015-12-01"]]}]
+const $=id=>document.getElementById(id)
+const normalize=s=>s.toLowerCase().replace(/[^a-z0-9а-я\u3000-\u9fff]/gu,'').replace(/^dji/,'')
+const link=(url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`
+const ref=(code,p,title)=>link(pdf[code]+'#page='+p,title+' · с. '+p)
+// PDF, модель, винты, тип метки, схема сенсоров, зоны, камера, формат, мин. °C, PDF безопасности, схема пульта
+const small='1/2,3″ · 12 Мп',large='1″ · 20 Мп'
+const rows=[
+ [20,'Mini 2',21,1,17,'d',48,small,0,6,10],
+ [23,'Mini 4K',21,1,17,'d',52,small,0,2,11],
+ [22,'Mini 3',22,1,19,'d',64,'1/1,3″ · 48 Мп',-10,3,12],
+ [18,'Mini 3 Pro',30,1,19,'frd',69,'1/1,3″ · 48 Мп',-10,3,12],
+ [12,'Air 3',65,2,59,'od',109,'Широкоугольная и средняя телекамера по 1/1,3″ · 48 Мп',-10,2,19],
+ [13,'Air 2S',27,0,17,'frud',53,large,0,5,10],
+ [14,'Mavic Air 2',24,0,17,'frd',49,'1/2″ · 12/48 Мп',-10,9,10],
+ [19,'Mavic Mini',19,1,16,'d',43,small,0,7],
+ [1,'Mavic 3 Pro',60,0,54,'od',107,'Hasselblad 4/3 · 20 Мп, средняя телекамера 1/1,3″ · 48 Мп, телекамера 1/2″ · 12 Мп',-10,2],
+ [3,'Mavic 3',38,0,22,'od',75,'Hasselblad 4/3 · 20 Мп, телекамера 1/2″ (следующая страница)',-10,2],
+ [5,'Mavic 2 Pro',33,0,20,'frsdt',62,large,-10,3,8],
+ [5,'Mavic 2 Zoom',33,0,20,'frsdt',62,small,-10,3,8],
+ [7,'Mavic 2 Enterprise Advanced',24,0,21,'frsdt',61,'Видимый свет 1/2″ · 48 Мп, размер тепловой матрицы не указан здесь',-20,4],
+ [24,'Spark',27,0,12,'id',32,small,0,4],
+ [57,'Phantom 4 RTK',36,3,10,'frdx',76,large,-10,4],
+ [54,'Phantom 4 Pro V2.0',8,3,9,'frdx',64,large,0,4],
+ [61,'Phantom 3 Advanced',7,4,16,'d',32,small,-10,2,9],
+ [60,'Phantom 3 Professional',7,4,16,'d',32,small,-10,2,9],
+ [62,'Phantom 3 Standard',7,5,0,'',28,small,-10,2]
+]
+const prop=[
+ 'Метка на винте совпадает с меткой двигателя. Для остальных моторов нужны винты без метки.',
+ 'Меченые лопасти ставят на мотор отмеченного луча. Сверьте рисунок луча и лопастей DJI.',
+ 'Серое кольцо на винте соответствует серой метке мотора. Вторую пару ставят без меток.',
+ 'Чёрные кольца соответствуют чёрным меткам на моторах. Светлые кольца идут на моторы без метки.',
+ 'Чёрная гайка соответствует чёрному валу, серая гайка — серому.',
+ 'Чёрная гайка соответствует мотору с чёрной точкой, серебристая — мотору без точки.'
+]
+const checks=['Окна чистые, без следов влаги, наклеек и повреждений','Проверил метки всех четырёх винтов по схеме DJI']
+const zones={f:'спереди',r:'сзади',s:'по бокам',d:'снизу',u:'сверху',t:'ИК сверху',x:'ИК по бокам',i:'ИК спереди',o:'обзор по кругу и вверх'}
+function sensors(code){
+ const dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="7" fill="#81efce" stroke="#091925" stroke-width="2"/>`
+ const positions={f:[[115,37]],r:[[115,112]],s:[[85,75],[145,75]],d:[[252,75]],u:[[115,75]],i:[[115,37]],x:[[85,75],[145,75]],t:[[115,75]],o:[[85,37],[145,37],[85,112],[145,112]]}
+ return `<svg viewBox="0 0 304 146" aria-hidden="true">
+ <path d="M49 29L181 120M181 29L49 120" stroke="#4d687d" stroke-width="12" stroke-linecap="round"/>
+ <rect x="85" y="37" width="60" height="75" rx="12" fill="#364e64"/><rect x="227" y="37" width="50" height="75" rx="12" fill="#364e64"/>
+ <text x="96" y="17">Нос</text><text x="79" y="141">Вид сверху</text><text x="230" y="141">Снизу</text>
+ ${[...code].flatMap(c=>positions[c]).map(xy=>dot(...xy)).join('')}</svg>
+ <b>${[...code].map(c=>zones[c]).join(' · ')}</b><p>Точки показывают зоны осмотра. Число и положение отдельных окон смотрите на рисунке DJI.</p>`
+}
+function ports(id,p){
+ const mavic=id===5,phantom=p===9
+ const labels=mavic?['Кабель RC сбоку','USB внизу']:phantom?['№16 USB','№15 Micro USB']:['№8 под держателем','№11 USB-C снизу']
+ return `<article><h3>Подключение телефона</h3>
+ <p>${mavic?'Штатный пульт Mavic 2. Для видео используйте только один разъём, отключив другой кабель.':phantom?'Пульт с двумя гнёздами USB. Подключите мобильное устройство к порту №16.':'Пульт с выдвижным держателем. Для связи с телефоном вытяните держатель и выберите подходящий кабель №8. Для варианта со встроенным экраном эта схема неприменима.'}</p>
+ <svg viewBox="0 0 324 98" aria-hidden="true">
+ ${labels.map((l,i)=>`<g transform="translate(${i*164} 0)"><rect x="3" y="4" rx="13" width="154" height="88" fill="#1d394e"/>
+ <text x="80" y="27" text-anchor="middle">${l}</text>
+ <rect x="59" y="39" width="42" height="12" rx="5" stroke="${i&&!mavic?'#c2d5df':'#89f3cb'}" stroke-width="3" fill="#071c25"/>
+ <text x="80" y="77" text-anchor="middle">${i&&!mavic?(phantom?'Сервис':'Заряд / ПК'):'Телефон'}</text></g>`).join('')}</svg>
+ ${ref('m'+id,p,'Пульт DJI')}</article>`
+}
+// DJI groups aircraft by family. Serial is the public family ID in DJI's help center.
+const families=["58451e8d-eccd-491b-bbba-ca41a5cd9124","1b953a4e-597d-4a9b-9d7f-0fb424be3ef0","1859dc18-3579-4fed-a794-6a97abf7c2a7","33b8e1a5-2225-49b1-abad-75a84bc7d118","c1dc5f13-36d6-4c60-9490-27a701a195d4"]
+function marking(id){
+ const known=id===1||id===3
+ const key=[12,13,14].includes(id)?1:[18,19,20,22,23].includes(id)?2:id>=54?3:id===24?4:0
+ return `<svg viewBox="0 0 300 117" aria-hidden="true">
+ <path d="M23 28L118 89M23 89L118 28" stroke="#6e8ea3" stroke-width="10" stroke-linecap="round"/>
+ <rect x="45" y="14" width="52" height="89" rx="14" fill="#435b70"/>
+ <rect x="54" y="49" width="34" height="44" rx="4" fill="#102637" stroke="#86f1d3" stroke-width="2"/>
+ ${known?'<rect x="58" y="61" width="26" height="20" fill="#fff"/><text x="60" y="76" style="fill:#081929;font-size:11px">S/N</text>':'<path d="M74 27H143" stroke="#86f1d3"/><text x="152" y="32">Корпус</text>'}
+ <path d="M84 75H143" stroke="#86f1d3" stroke-width="2"/>
+ <text x="152" y="72">Внутри отсека</text><text x="152" y="90">батареи</text></svg>
+ <p>${known?'Наклейка с S/N аппарата находится внутри отсека батареи. Второй экземпляр есть на этикетке со штрихкодом на коробке.':'Показаны возможные места S/N по DJI. Точное место для этой модели не подтверждено.'} В каталоге вручную выберите серию и модель.</p>
+ ${link('https://service.dji.com/product/serial/serialno?Serial='+families[key],'Каталог DJI · выберите '+['Mavic','Air','Mini','Phantom','Spark'][key])}
+ ${link('https://support.dji.com/help/content?customId=01700007747&spaceId=17&re=US&lang=en&documentType=&paperDocType=ARTICLE','Места маркировки')}
+ ${link('https://support.dji.com/help/content?customId=01700007347&spaceId=17&re=US&lang=en&documentType=&paperDocType=ARTICLE','Справка DJI')}`
+}
+function show(){
+ const row=rows[$('drone').value]
+ if(!row){$('details').replaceChildren();return}
+ const [id,name,p,mark,s,code,c,format,min,b,r]=row
+ const check=i=>`<label><input type="checkbox">${checks[i]}</label>`
+ $('details').innerHTML=`<h2>${name}</h2><p>Перед осмотром отключите питание и снимите аккумулятор. Отметки действуют до смены модели или закрытия страницы.</p>
+ <div class="grid">
+ <article><h3>Оптические датчики</h3>${s?sensors(code)+ref('m'+id,s,'Схема DJI')+check(0):'Для этой модели схема окон не приведена.'}</article>
+ <article><h3>Пропеллеры</h3><p>${prop[mark]}</p>${ref('m'+id,p,'Рисунок DJI')+check(1)}<small>При несовпадении меток отложите запуск. Сверьте точную модификацию.</small></article>
+ <article><h3>Бортовая батарея</h3><p><b>${min}…+40 °C</b> при использовании</p>
+ ${ref('b'+(id===60?61:id),b,'Безопасность батареи DJI')}
+ ${id===57||id===54?'Контролируйте редакцию документа для Phantom 4. В разных изданиях для серии напечатаны разные нижние границы. У самого аппарата диапазон 0…+40 °C. '+ref('m'+id,id===57?3:63,'Пределы аппарата'):''}
+ <small>Для штатной батареи по указанному документу. У зарядки, хранения и самого аппарата свои пределы. Соблюдайте требования всех компонентов.</small></article>
+ ${r?ports(id,r):''}
+ <article><h3>Камера</h3><p>${format}</p>${ref('m'+id,c,'Матрица DJI')}
+ <small>Дюймовые обозначения определяют оптический формат. Геометрию активной области в миллиметрах по ним вычислять нельзя.</small>
+ <label>Сравнить с камерой<select id="compare"><option value="">Выберите модель</option><option value="p1">Zenmuse P1</option><option value="x7">Zenmuse X7</option>${options(rows.filter(x=>x!==row))}</select></label><p id="comparison"></p></article>
+ <article><h3>Где искать этикетку</h3>${marking(id)}<svg aria-label="Образец полей на шильдике" viewBox="0 0 300 88"><rect width="300" height="88" rx="10" fill="#1d394e"/><text x="12" y="32">MODEL</text><text x="12" y="65">S/N</text><text x="98" y="32">Код модели</text><text x="98" y="65">Серийный номер</text></svg>
+ <p>Сверяйте модель именно на корпусе аппарата. У пульта и батареи собственные обозначения. При публикации фото закройте S/N и QR-код.</p><small>Пример обозначений. Расположение полей зависит от ревизии.</small></article></div>`
+ $('compare').onchange=()=>{
+ const v=$('compare').value
+ $('comparison').innerHTML=v==='x7'?'Фото 23,5 × 15,7 мм, максимальная область видео 23,5 × 12,5 мм, 24 Мп. '+ref('m149',19,'DJI X7')+' '+ref('m149',21,'Области по режимам'):v==='p1'?'Фото 35,9 × 24 мм, максимальная область видео 34 × 19 мм, 45 Мп. '+link('https://enterprise.dji.com/zenmuse-p1/specs','DJI P1'):v?rows[v][7]+' '+ref('m'+rows[v][0],rows[v][6],'Матрица DJI'):''
+ }
+}
+const options=list=>list.map(row=>`<option value="${rows.indexOf(row)}">${row[1]}</option>`).join('')
+function search(){
+ const list=rows.filter(row=>normalize(row[1]).includes(normalize($('query').value)))
+ $('drone').innerHTML=options(list)
+ $('matches').textContent=list.length?'Моделей · '+list.length:'Ничего не найдено'
+ show()
+}
+// Страна, PDF, страница, версия, дата публикации и локальное изменение.
+const changes=[
+ ['JP',57,9,'02.02.0011','2019-09-16','Дополнительные режимы полёта только для Японии'],
+ ['CA US',57,6,'02.02.0401','2020-03-10','Сервис для данных PPK на дату выпуска исключал Канаду, США, Гонконг и Макао'],
+ ['US',57,1,'02.02.0616','2023-09-21','Remote ID. DJI запрещает это обновление при использовании GS Pro'],
+ ['US',54,1,'01.00.70.17','2023-11-23','Remote ID. Требуется DJI GO 4 4.3.60. DJI запрещает это обновление при использовании GS Pro'],
+ ['GB EASA',12,6,'01.00.10.00','2023-12-21','Настройка передних светодиодов в странах EASA и Великобритании'],
+ ['EU',3,8,'01.00.0900','2022-11-02','Поддержка сертификации C1 ЕС'],
+ ['JP',19,6,'01.00.0200','2019-11-11','Безопасность взлёта японской версии при низких температурах'],
+ ['JP',3,11,'01.00.0700','2022-05-31'],
+ ['JP',18,12,'01.00.0150','2022-06-16','Remote ID для Японии, DJI Fly 1.6.6 и выше'],
+ ['JP',13,5,'02.04.21.90','2022-06-17'],
+ ['JP',20,3,'01.05.0000','2022-06-17','Remote ID для Японии, DJI Fly 1.6.6 и выше'],
+ ['JP',14,6,'01.01.09.20','2022-07-05'],
+ ['US',18,9,'01.00.0400','2022-10-26'],
+ ['US',13,4,'02.04.23.20','2022-10-26'],
+ ['US',3,8,'01.00.0900','2022-11-02'],
+ ['US',7,1,'01.00.06.21','2023-09-21'],
+ ['US',14,3,'01.01.16.00','2023-09-25'],
+ ['US',5,2,'01.00.0797','2023-11-23']
+]
+function firmware(){
+ const country=$('country').value
+ $('updates').innerHTML=changes.filter(x=>x[0].split(' ').includes(country)).sort((a,b)=>b[4].localeCompare(a[4])).map(([,id,p,v,date,note])=>
+ `<div class="row"><div><b>${id===5?'Mavic 2 Pro / Zoom':rows.find(r=>r[0]===id)[1]}</b> · v${v}<br>${note||'Поддержка местных требований Remote ID'}<br>${ref('u'+id,p,'Примечания DJI')}</div><time>${date}</time></div>`).join('')||'Сведения для этой страны в подборке отсутствуют.'
+}
+function service(){
+ const region=$('area').value
+ const entries=(eos[1][region]||[]).filter(([name])=>normalize(name.replace('Enterprice','Enterprise')).includes(normalize($('term').value)))
+ $('total').textContent=eos[0][region]?'Строк с датой завершения · '+entries.length:'Нет проверенного регионального перечня'
+ $('source').innerHTML=eos[0][region]?link(eos[0][region],'Региональное уведомление DJI'):''
+ const list=$('service')
+ list.replaceChildren()
+ for(const [name,date] of entries){
+  const item=document.createElement('div')
+  item.className='row'
+  const stamp=document.createElement('time')
+  stamp.textContent=stamp.dateTime=date
+  item.append(name,stamp)
+  list.append(item)
+ }
+ list.scrollTop=0
+}
+$('query').oninput=search
+$('drone').onchange=show
+$('country').onchange=firmware
+$('area').onchange=$('term').oninput=service
+search();firmware();service()
+</script>
+</html>

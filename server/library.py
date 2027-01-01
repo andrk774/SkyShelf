@@ -16,6 +16,7 @@ from starlette.datastructures import UploadFile
 
 from .auth import current, db
 from .models import Flight, Route, Model
+from .history import record_version, workspace
 
 api = APIRouter()
 MAX_BYTES = int(os.getenv('SKY_MAX_MIB', '512')) * 1024**2
@@ -35,7 +36,7 @@ CHUNK = 512*1024
 MIME = {'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','heic':'image/heic','webp':'image/webp',
         'mp4':'video/mp4','m4v':'video/mp4','mov':'video/quicktime','webm':'video/webm',
         'zip':'application/zip','bin':'application/octet-stream'}
-FILE_FIELDS = 'id,name,kind,size,sha256,created_at,mime,poster IS NOT NULL AS has_poster'
+FILE_FIELDS = 'id,name,kind,size,sha256,created_at,workspace,mime,poster IS NOT NULL AS has_poster'
 NOT_FOUND = 'Запись не найдена'
 
 
@@ -75,30 +76,31 @@ def unpack(row):
 def logs(user=Depends(current)):
     with db() as conn:
         return [unpack(row) for row in conn.execute(
-            'SELECT id,name,note,revision,created_at,project,stats,octet_length(samples::text) AS row_bytes FROM flights WHERE owner=%s ORDER BY created_at DESC',
+            'SELECT id,name,note,revision,created_at,project,workspace,stats,octet_length(samples::text) AS row_bytes FROM flights WHERE owner=%s ORDER BY created_at DESC',
             (user['id'],))]
 
 
 @api.get('/flights/{key}')
 def detail(key: str,user=Depends(current)):
     with db() as conn:
-        return unpack(conn.execute('''SELECT id,name,note,revision,created_at,project,stats,samples AS "rows"
+        return unpack(conn.execute('''SELECT id,name,note,revision,created_at,project,workspace,stats,samples AS "rows"
                                       FROM flights WHERE owner=%s AND id=%s''',(user['id'],key)).fetchone())
 
 
 @api.post('/flights')
-def upload_flight(body: Flight,user=Depends(current)):
+def upload_flight(body: Flight,request: Request,user=Depends(current),space=Depends(workspace)):
     key = body.key()
     owner = user['id']
     with db() as conn:
-        row = conn.execute('''INSERT INTO flights(owner,id,name,stats,samples)
-                              VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING
-                              RETURNING id,name,note,revision,created_at,project,stats''',
-                           (owner,key,body.name,Jsonb(body.summary()),Jsonb(body.rows))).fetchone()
+        row = conn.execute('''INSERT INTO flights(owner,id,name,stats,samples,workspace)
+                              VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING
+                              RETURNING id,name,note,revision,created_at,project,workspace,stats''',
+                           (owner,key,body.name,Jsonb(body.summary()),Jsonb(body.rows),space)).fetchone()
         if row:
+            record_version(conn,user,key,row,request.headers.get('x-sky-time-zone'))
             change(conn,owner,'flights')
         else:
-            row = conn.execute('SELECT id,name,note,revision,created_at,project,stats FROM flights WHERE owner=%s AND id=%s',
+            row = conn.execute('SELECT id,name,note,revision,created_at,project,workspace,stats FROM flights WHERE owner=%s AND id=%s',
                                (owner,key)).fetchone()
         return unpack(row)
 
@@ -111,16 +113,16 @@ def delete_flight(key: str,user=Depends(current)):
 @api.get('/routes')
 def routes(user=Depends(current)):
     with db() as conn:
-        return conn.execute('SELECT id,name,points,created_at FROM routes WHERE owner=%s ORDER BY created_at DESC',
+        return conn.execute('SELECT id,name,points,created_at,workspace FROM routes WHERE owner=%s ORDER BY created_at DESC',
                             (user['id'],)).fetchall()
 
 
 @api.post('/routes')
-def save_route(body: Route,user=Depends(current)):
+def save_route(body: Route,user=Depends(current),space=Depends(workspace)):
     with db() as conn:
-        row = conn.execute('''INSERT INTO routes(owner,name,points) VALUES (%s,%s,%s)
-                              RETURNING id,name,points,created_at''',
-                           (user['id'],body.name,Jsonb(body.model_dump()['points']))).fetchone()
+        row = conn.execute('''INSERT INTO routes(owner,name,points,workspace) VALUES (%s,%s,%s,%s)
+                              RETURNING id,name,points,created_at,workspace''',
+                           (user['id'],body.name,Jsonb(body.model_dump()['points']),space)).fetchone()
         change(conn,user['id'],'routes')
         return row
 
@@ -175,7 +177,7 @@ def changes(since: int=Query(ge=0,le=2**63-1),user=Depends(current)):
         return result
 
 
-def store_file(upload, owner, kind):
+def store_file(upload, owner, kind, workspace='family'):
     name = (upload.filename or '').strip()
     ext = Path(name).suffix[1:].lower()
     if not name or len(name)>200 or any(ord(c)<32 or c in '/\\' for c in name):
@@ -202,9 +204,9 @@ def store_file(upload, owner, kind):
             ) f""",(owner,owner)).fetchone()['used']
         if used + upload.size > quota(conn,owner):
             raise HTTPException(413,'Лимит архива исчерпан')
-        meta = conn.execute(f'''INSERT INTO files(owner,name,kind,size,sha256,mime)
-                               VALUES (%s,%s,%s,%s,%s,%s) RETURNING {FILE_FIELDS}''',
-                            (owner,name,kind,upload.size,h.hexdigest(),MIME[ext])).fetchone()
+        meta = conn.execute(f'''INSERT INTO files(owner,name,kind,size,sha256,mime,workspace)
+                               VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING {FILE_FIELDS}''',
+                            (owner,name,kind,upload.size,h.hexdigest(),MIME[ext],workspace)).fetchone()
         seq = 0
         while block := src.read(CHUNK):
             conn.execute('INSERT INTO file_chunks VALUES (%s,%s,%s)',(meta['id'],seq,block))
@@ -214,12 +216,12 @@ def store_file(upload, owner, kind):
 
 
 @api.post('/files')
-async def upload_file(request: Request,kind: Literal['media','firmware'], user=Depends(current)):
+async def upload_file(request: Request,kind: Literal['media','firmware'], user=Depends(current),space=Depends(workspace)):
     async with request.form(max_files=1,max_fields=1) as form:
         upload = form.get('file')
         if not isinstance(upload,UploadFile):
             raise HTTPException(422,'Выберите файл')
-        return await run_in_threadpool(store_file, upload, user['id'], kind)
+        return await run_in_threadpool(store_file, upload, user['id'], kind, space)
 
 
 class Frame(Model):
@@ -267,12 +269,19 @@ def poster(key: UUID, user=Depends(current)):
 @api.get('/files/{key}')
 def download(key: UUID, user=Depends(current)):
     with db() as conn:
-        meta = conn.execute('SELECT name,size,mime,sha256 FROM files WHERE owner=%s AND id=%s',
+        meta = conn.execute('SELECT id,owner,kind,name,size,mime,sha256,object_sha FROM files WHERE owner=%s AND id=%s',
                             (user['id'],key)).fetchone()
     if not meta:
         raise HTTPException(404,NOT_FOUND)
 
     def blocks():
+        from .media_store import read_primary
+        primary=read_primary(meta)
+        if primary is not None:
+            with primary:
+                while part := primary.read(CHUNK):
+                    yield part
+            return
         with db() as conn, conn.cursor(name='download') as cursor:
             cursor.itersize = 1
             cursor.execute('''SELECT c.data FROM file_chunks c JOIN files f ON c.file_id=f.id

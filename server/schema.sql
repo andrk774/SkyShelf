@@ -61,6 +61,21 @@ CREATE TABLE IF NOT EXISTS files (
  UNIQUE(owner,kind,sha256)
 );
 ALTER TABLE files ADD COLUMN IF NOT EXISTS poster bytea CHECK(octet_length(poster)<=65536);
+ALTER TABLE files ADD COLUMN IF NOT EXISTS object_sha text CHECK(kind='media' AND object_sha=sha256 OR object_sha IS NULL);
+CREATE TABLE IF NOT EXISTS retired_objects (
+    id uuid PRIMARY KEY, owner uuid NOT NULL, sha256 text NOT NULL
+);
+CREATE OR REPLACE FUNCTION retire_object() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.object_sha IS NOT NULL THEN
+        INSERT INTO retired_objects (id,owner,sha256) VALUES (OLD.id,OLD.owner,OLD.object_sha)
+        ON CONFLICT DO NOTHING;
+    END IF;
+    RETURN OLD;
+END;
+$$;
+DROP TRIGGER IF EXISTS file_retire ON files;
+CREATE TRIGGER file_retire AFTER DELETE ON files FOR EACH ROW EXECUTE FUNCTION retire_object();
 CREATE INDEX IF NOT EXISTS files_page ON files(owner,created_at DESC,id DESC);
 -- History contains opaque IDs only. Missing revisions force a new snapshot.
 CREATE TABLE IF NOT EXISTS file_history (
@@ -175,3 +190,32 @@ CREATE TABLE IF NOT EXISTS passkey_challenges (
 );
 CREATE INDEX IF NOT EXISTS passkey_expiry ON passkey_challenges(expires_at);
 ALTER TABLE passkey_challenges ADD COLUMN IF NOT EXISTS intent text NOT NULL DEFAULT '';
+
+-- A workspace is a view within an account, not an additional access grant.
+ALTER TABLE flights ADD COLUMN IF NOT EXISTS workspace text NOT NULL DEFAULT 'family'
+ CHECK (workspace IN ('family','work'));
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS workspace text NOT NULL DEFAULT 'family'
+ CHECK (workspace IN ('family','work'));
+ALTER TABLE files ADD COLUMN IF NOT EXISTS workspace text NOT NULL DEFAULT 'family'
+ CHECK (workspace IN ('family','work'));
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS source_zone text;
+CREATE TABLE IF NOT EXISTS flight_versions (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ owner uuid NOT NULL,
+ flight text NOT NULL,
+ revision bigint NOT NULL,
+ conflict boolean NOT NULL,
+ name text NOT NULL,
+ note text NOT NULL,
+ author text,
+ device text,
+ source_zone text,
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ FOREIGN KEY (owner,flight) REFERENCES flights(owner,id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS versions_by_owner ON flight_versions(owner,flight,id DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS accepted_version
+ ON flight_versions(owner,flight,revision) WHERE NOT conflict;
+
+ALTER TABLE uploads ADD COLUMN IF NOT EXISTS workspace text NOT NULL DEFAULT 'family'
+ CHECK (workspace IN ('family','work'));

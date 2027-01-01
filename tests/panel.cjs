@@ -13,7 +13,7 @@ const token='ui-only-placeholder'
 const flights=[],files=[],routes=[]
 let fileRev=0,deltaReads=0
 const detail={
-  id:'abc',name:'Утренний полёт',started_ms:Date.parse(now),distance_m:291.23,duration_s:90,
+  id:'abc',name:'Утренний полёт',revision:2,note:'Изменения',started_ms:Date.parse(now),distance_m:291.23,duration_s:90,
   battery_start:100,battery_end:88,max_altitude_m:23,min_voltage:11.8,max_temp:28,
   max_speed_ms:6,points:91,rows:Core.demo()
 }
@@ -53,6 +53,22 @@ async function serve(route){
     case '/api/users/2':guest.active=req.postDataJSON().active;return respond(guest)
     case '/api/invites':return respond({invite:'example-only',expires_at:now})
     case '/api/sessions':return respond(sessions)
+    case '/api/sessions/me/zone':
+      sessions[0].source_zone=req.postDataJSON().zone
+      return respond({ok:true})
+    case '/api/workspace':{
+      const move=req.postDataJSON()
+      assert.deepEqual(move,{resource:'flights',source:'family',target:'work',key:'abc'})
+      detail.workspace=summary.workspace=move.target
+      return respond({ok:true})
+    }
+    case '/api/flights/abc/versions':
+      return respond([{revision:1,name:'Старый <вариант>',note:'Проверить',changed_at:now,
+        source_zone:'Asia/Yekaterinburg',conflict:true,author:'sky_owner',device:'Телефон'}])
+    case '/api/flights/abc/edit':
+      assert.deepEqual(req.postDataJSON(),{revision:2,name:'Старый <вариант>',note:'Проверить'})
+      assert(req.headers()['x-sky-time-zone'])
+      return respond({revision:3})
     case '/api/flights':
       if(req.method()==='POST'){
         assert.deepEqual(req.postDataJSON().rows,detail.rows)
@@ -136,6 +152,15 @@ async function serve(route){
     await p.locator('.flight').first().click()
     await p.waitForSelector('.trace')
     assert.match(await p.locator('.trace').innerText(),/Средняя потеря заряда/)
+    await p.click('[data-do=versions]')
+    await p.waitForSelector('.entryVersion')
+    assert.match(await p.innerText('.entryVersion'),/Конфликт.+Старый <вариант>/)
+    assert.match(await p.innerText('.entryVersion'),/Телефон[\s\S]+Asia\/Yekaterinburg.+UTC/)
+    await p.click('[data-choose="0"]')
+    assert.equal(await p.inputValue('#flightNote'),'Проверить')
+    await p.click('#modal button[type=submit]')
+    await p.waitForSelector('#modal',{state:'hidden'})
+    await p.locator('.flight').first().click()
     await p.click('[data-do=share]')
     await p.fill('#viewer','viewer')
     await p.fill('#shareProject','Группа')
@@ -187,9 +212,29 @@ async function serve(route){
     await p.click('#modal button[type=submit]')
     await p.waitForSelector('.empty')
     assert(deltaReads>=2)
+    await nav('sessions')
+    await p.click('[data-do=zone]')
+    await p.fill('#deviceZone','Asia/Yekaterinburg')
+    await p.click('#modal button[type=submit]')
+    await p.waitForSelector('#modal',{state:'hidden'})
+    assert.equal(await p.innerText('[data-do=zone]'),'Asia/Yekaterinburg')
+    await nav('flights')
+    await p.click('[data-do=moveSpace]')
+    await p.click('#modal button[type=submit]')
+    await p.waitForFunction(()=>document.querySelectorAll('.flight').length===1)
+    await p.fill('#filter','Утренний')
+    assert.equal(await p.locator('.flight').count(),0)
+    await p.selectOption('#space','work')
+    await p.waitForSelector('.flight')
+    assert.equal(await p.inputValue('#filter'),'')
+    assert.equal(await p.locator('.flight').count(),1)
+    assert.match(await p.innerText('.flight'),/Утренний/)
+    assert.equal(await p.evaluate(()=>data.routes.length),0)
     await p.reload()
     await p.waitForSelector('#linkDot.ready')
     await p.evaluate(()=>ws.fire({type:'changed',resource:'flights'}))
+    assert.equal(await p.inputValue('#space'),'work')
+    await p.selectOption('#space','family')
     await p.setViewportSize({width:360,height:760})
     await shot('mobile')
     for(const key of ['flights','routes','sessions','media','firmware','users','overview'])await nav(key)

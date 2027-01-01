@@ -13,6 +13,7 @@ from psycopg.types.json import Jsonb
 
 from .auth import access_confirmation, current, db, administrator, audit
 from .models import Model, Name
+from .history import Move, TimeZone, record_version, validate_zone, workspace
 from .library import FILE_FIELDS, MAX_BYTES, GROUPS, quota, MIME, CHUNK, change, file_changed, unpack
 
 api = APIRouter()
@@ -25,16 +26,72 @@ class Revision(Model):
 
 
 @api.post('/flights/{key}/edit')
-def edit(key: str, body: Revision, user=Depends(current)):
+def edit(key: str, body: Revision, request: Request, user=Depends(current)):
     owner = user['id']
     with db() as conn:
-        row = conn.execute("""UPDATE flights SET name=%s,note=%s,revision=revision+1
-            WHERE owner=%s AND id=%s AND revision=%s RETURNING id,name,note,revision,stats,created_at""",
-            (body.name, body.note, owner, key, body.revision)).fetchone()
-        if not row:
+        previous = conn.execute("""SELECT revision,name,note,created_at FROM flights
+            WHERE owner=%s AND id=%s FOR UPDATE""",(owner,key)).fetchone()
+        if not previous or body.revision>previous['revision']:
             raise HTTPException(409, 'Запись уже изменена. Обновите список.')
-        change(conn, owner, 'flights')
-        return unpack(row)
+        # Older records lack edit times and author attribution. Do not invent them.
+        conn.execute("""INSERT INTO flight_versions(owner,flight,revision,conflict,name,note,changed_at)
+            VALUES (%s,%s,%s,false,%s,%s,%s) ON CONFLICT DO NOTHING""",
+            (owner,key,previous['revision'],previous['name'],previous['note'],previous['created_at']))
+        zone=request.headers.get('x-sky-time-zone')
+        if previous['revision'] == body.revision:
+            row = conn.execute("""UPDATE flights SET name=%s,note=%s,revision=revision+1
+                WHERE owner=%s AND id=%s RETURNING id,name,note,revision,stats,created_at""",
+                (body.name,body.note,owner,key)).fetchone()
+            record_version(conn,user,key,row,zone)
+            change(conn,owner,'flights')
+            return unpack(row)
+        record_version(conn,user,key,body.model_dump(),zone,conflict=True)
+    # Commit the private draft before returning a conflict to old and new clients.
+    raise HTTPException(409,'Запись изменилась. Оба варианта сохранены. Откройте историю версий.')
+
+
+@api.get('/flights/{key}/versions')
+def history(key: str,user=Depends(current)):
+    with db() as conn:
+        found=conn.execute("""SELECT revision,name,note,created_at AS changed_at FROM flights
+            WHERE owner=%s AND id=%s""",(user['id'],key)).fetchone()
+        if not found:
+            raise HTTPException(404,'Запись не найдена')
+        rows=conn.execute("""SELECT revision,name,note,changed_at,source_zone,conflict,author,device
+            FROM flight_versions WHERE owner=%s AND flight=%s ORDER BY id DESC LIMIT 100""",
+            (user['id'],key)).fetchall()
+        return rows or [dict(found,conflict=False,author=None,device=None,source_zone=None)]
+
+
+@api.patch('/sessions/{sid}/zone')
+def session_zone(sid: UUID,body: TimeZone,user=Depends(current)):
+    with db() as conn:
+        validate_zone(conn,body.zone)
+        if not conn.execute('UPDATE sessions SET source_zone=%s WHERE id=%s AND owner=%s',
+                            (body.zone,sid,user['id'])).rowcount:
+            raise HTTPException(404,'Сеанс не найден')
+        return {'ok':True}
+
+
+@api.get('/workspaces')
+def supported_spaces(user=Depends(current)):
+    return ['family','work']
+
+
+@api.post('/workspace')
+def move(body: Move,user=Depends(current)):
+    owner=user['id']
+    key=body.identifier()
+    table={'files':'files','routes':'routes','flights':'flights'}[body.resource]
+    with db() as conn:
+        if not conn.execute(f"""UPDATE {table} SET workspace=%s
+                WHERE owner=%s AND id=%s AND workspace=%s""",(body.target,owner,key,body.source)).rowcount:
+            raise HTTPException(409,'Проверьте текущее пространство и запись')
+        if table=='files':
+            file_changed(conn,owner,key)
+        else:
+            change(conn,owner,table)
+        return {'ok':True}
 
 
 class Share(Model):
@@ -151,7 +208,7 @@ def storage(uid: UUID, body: StorageGroup, user=Depends(administrator)):
 
 
 @api.post('/uploads')
-def begin(body: Upload, user=Depends(current)):
+def begin(body: Upload, user=Depends(current),space=Depends(workspace)):
     ext = Path(body.name).suffix[1:].lower()
     if ext not in MIME or (ext in ('zip','bin')) != (body.kind=='firmware'):
         raise HTTPException(415, 'Формат файла не поддерживается')
@@ -163,9 +220,11 @@ def begin(body: Upload, user=Depends(current)):
                              (owner,body.kind,body.sha256)).fetchone()
         if match:
             return {'file':match}
-        old = conn.execute('SELECT id,received,size FROM uploads WHERE owner=%s AND kind=%s AND sha256=%s',
+        old = conn.execute('SELECT id,received,size,workspace FROM uploads WHERE owner=%s AND kind=%s AND sha256=%s',
                            (owner,body.kind,body.sha256)).fetchone()
         if old:
+            if old.pop('workspace')!=space:
+                raise HTTPException(409,'Возобновите передачу из исходного пространства')
             if old['size']!=body.size:
                 raise HTTPException(409,'Размер не совпадает')
             return dict(old,chunk=CHUNK)
@@ -174,8 +233,8 @@ def begin(body: Upload, user=Depends(current)):
             SELECT size,true FROM uploads WHERE owner=%s) u""",(owner,owner)).fetchone()
         if total['active']>=8 or total['used']+body.size>quota(conn,owner):
             raise HTTPException(413,'Превышен лимит архива или незаконченных загрузок')
-        item = conn.execute("""INSERT INTO uploads(owner,kind,name,size,sha256) VALUES(%s,%s,%s,%s,%s)
-            RETURNING id,received,size""", (owner,body.kind,body.name,body.size,body.sha256)).fetchone()
+        item = conn.execute("""INSERT INTO uploads(owner,kind,name,size,sha256,workspace) VALUES(%s,%s,%s,%s,%s,%s)
+            RETURNING id,received,size""", (owner,body.kind,body.name,body.size,body.sha256,space)).fetchone()
         return dict(item,chunk=CHUNK)
 
 
@@ -203,9 +262,9 @@ def append_part(key, owner, offset, block):
             conn.execute('DELETE FROM uploads WHERE id=%s',(key,))
             return None
         mime=MIME[Path(item['name']).suffix[1:].lower()]
-        meta=conn.execute(f"""INSERT INTO files(owner,kind,name,size,sha256,mime) VALUES (%s,%s,%s,%s,%s,%s)
+        meta=conn.execute(f"""INSERT INTO files(owner,kind,name,size,sha256,mime,workspace) VALUES (%s,%s,%s,%s,%s,%s,%s)
             ON CONFLICT DO NOTHING RETURNING {FILE_FIELDS}""",
-            (owner,item['kind'],item['name'],received,item['sha256'],mime)).fetchone()
+            (owner,item['kind'],item['name'],received,item['sha256'],mime,item['workspace'])).fetchone()
         if meta:
             conn.execute('INSERT INTO file_chunks SELECT %s,seq,data FROM upload_parts WHERE upload_id=%s',
                          (meta['id'],key))
@@ -291,10 +350,11 @@ def export_data(body: Confirmation,request: Request,user=Depends(current)):
         if not secrets.compare_digest(known,password_hash(body.password,known.split('.')[0])):
             raise HTTPException(403,'Подтвердите пароль')
         for key,query in {
-            'flights':'SELECT id,name,project,created_at,note,revision,stats,samples FROM flights',
-            'routes':'SELECT id,name,points,created_at FROM routes',
+            'flights':'SELECT id,name,project,created_at,note,revision,stats,samples,workspace FROM flights',
+            'versions':'SELECT flight,revision,conflict,name,note,author,device,source_zone,changed_at FROM flight_versions',
+            'routes':'SELECT id,name,points,created_at,workspace FROM routes',
             'files':f'SELECT {FILE_FIELDS} FROM files',
-            'sessions':'SELECT device,created_at,expires_at FROM sessions',
+            'sessions':'SELECT device,created_at,expires_at,source_zone FROM sessions',
             'shared':'SELECT flight,reason,created_at,expires_at FROM observers'
         }.items():
             result[key]=conn.execute(query+' WHERE owner=%s',(owner,)).fetchall()

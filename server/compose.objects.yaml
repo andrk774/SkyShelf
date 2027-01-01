@@ -1,0 +1,6 @@
+services:
+  app:
+    environment:
+      SKY_MEDIA_DIR: /objects
+    volumes:
+      - ${SKY_OBJECT_PATH:?Choose a private media directory}:/objects

@@ -43,6 +43,7 @@ jobs:
       - run: npm install --no-save playwright@1.55.1 && npx playwright install --with-deps chromium
       - run: cp server/static/planner.{js,css} app/src/main/assets/
       - run: node tests/contact-sheet.cjs
+      - run: node tests/hardware.cjs
       - run: node tests/training-ui.cjs
       - run: node tests/smoke.cjs
       - run: node tests/desk.cjs

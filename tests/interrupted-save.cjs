@@ -5,9 +5,29 @@ const path=require('node:path'),fs=require('node:fs')
 const origin='https://appassets.androidplatform.net/'
 const assets=path.resolve(__dirname,'../app/src/main/assets')
 ;(async()=>{
-  const browser=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{channel:'chromium'})
-  try{
-    const context=await browser.newContext()
+  const {spawn}=require('node:child_process'),{once}=require('node:events')
+  const profile=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'sky-draft-'))
+  let chrome,context,exit
+  async function start(){
+    chrome=spawn(process.env.CHROMIUM||chromium.executablePath(),[
+      '--headless','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check',
+      '--disable-background-networking','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1',
+      ...(process.getuid?.()===0?['--no-sandbox']:[]),'about:blank'
+    ],{stdio:['ignore','ignore','pipe']})
+    exit=once(chrome,'exit')
+    const url=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Temporary browser did not start')),15000)
+      let log=''
+      chrome.stderr.on('data',buf=>{
+        log=(log+buf).slice(-4000)
+        const match=log.match(/DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[a-f0-9-]+)/)
+        if(match){clearTimeout(timer);resolve(match[1])}
+      })
+      chrome.once('error',reject)
+      chrome.once('exit',()=>{clearTimeout(timer);reject(Error('Temporary Chromium stopped '+log.slice(-420)))})
+    })
+    const browser=await chromium.connectOverCDP(url)
+    context=browser.contexts()[0]
     await context.route('**/*',route=>{
       const url=route.request().url(),file=path.basename(url)
       const dir=/^planner\./.test(file)?path.resolve(__dirname,'../server/static'):assets
@@ -15,6 +35,9 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
         ?route.fulfill({path:path.join(dir,file)}):route.abort()
     })
     await context.addInitScript(()=>{window.Sky={family:()=>'—',model:()=>null,canSync:()=>false}})
+  }
+  try{
+    await start()
     async function open(){
       const p=await context.newPage()
       await p.goto(origin+'index.html')
@@ -28,18 +51,15 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
     })
     const uid=await page.evaluate(()=>JSON.parse(localStorage.getItem('draft')).uid)
     assert(uid)
+    // Allow Chromium to flush the preexisting draft to this disposable profile.
+    await page.waitForTimeout(2000)
     const client=await context.newCDPSession(page)
     await client.send('Debugger.enable')
     const paused=new Promise(resolve=>client.once('Debugger.paused',resolve))
     const interrupted=page.evaluate(()=>{
       const put=Storage.prototype.setItem
       Storage.prototype.setItem=function(k,v){
-        if(k==='tracks'){
-          debugger
-          // Page.crash may be deferred until the debugger resumes. In that case
-          // leave the interrupted write uncommitted even if JS gets another turn.
-          throw new DOMException('Interrupted test write','AbortError')
-        }
+        if(k==='tracks'){debugger}
         return put.call(this,k,v)
       }
       Journal.stop()
@@ -48,13 +68,12 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
     try{
       await Promise.race([paused,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Draft checkpoint missing')),12000)})])
     }finally{clearTimeout(timeout)}
-    const crashed=page.waitForEvent('crash',{timeout:15000})
-    client.send('Page.crash').catch(()=>{})
-    const resume=setTimeout(()=>client.send('Debugger.resume').catch(()=>{}),1000)
-    try {await crashed} finally {clearTimeout(resume)}
-    // Once the renderer is gone, some CDP versions never resolve its pending evaluation.
-    await Promise.race([page.close(),new Promise(resolve=>setTimeout(resolve,1500))])
+    // Fail only the child we started, while suspended before the first durable
+    // journal write. No reliance on renderer crash reporting or its debugger.
+    assert(chrome.kill('SIGKILL'))
+    assert.equal((await exit)[1],'SIGKILL')
     void interrupted
+    await start()
     const fresh=await open()
     await fresh.evaluate(()=>go('log'))
     assert.equal(await fresh.evaluate(()=>historyRows.length),0)
@@ -64,5 +83,8 @@ const assets=path.resolve(__dirname,'../app/src/main/assets')
     await fresh.waitForFunction(()=>typeof loaded!=='undefined'&&loaded)
     assert.deepEqual(await fresh.evaluate(()=>[historyRows.length,historyRows[0].uid,historyRows[0].rows[0][5],localStorage.getItem('draft')]),[1,uid,83,null])
     console.log('Interrupted save OK · Chromium renderer stopped at journal write, recovered one draft')
-  }finally{await browser.close()}
+  }finally{
+    if(chrome && chrome.exitCode===null && chrome.signalCode===null){chrome.kill('SIGTERM');await exit}
+    fs.rmSync(profile,{recursive:true,force:true,maxRetries:4})
+  }
 })().catch(e=>{console.error(e);process.exitCode=1})

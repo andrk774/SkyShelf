@@ -170,7 +170,16 @@ const Journal=(()=>{
     geoCheck(url.protocol==='https:'&&!url.username&&!url.password&&url.hostname.length<=90&&
       typeof data.publisher==='string'&&/^[\p{L}\p{N} ._-]{1,60}$/u.test(data.publisher)&&
       /^[a-f0-9]{64}$/.test(data.sha256),'Проверьте издателя, адрес HTTPS и SHA-256')
-    return {bounds:validBounds(data),label:data.publisher+' · '+url.hostname+' · '+data.published+' — '+data.expires}
+    let range=data.published+' — '+data.expires
+    if(data.validUTC||data.expiresUTC){
+      const stamp=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:00\+00:00$/.test(s)&&Number.isFinite(Date.parse(s))
+      geoCheck(stamp(data.issuedUTC)&&stamp(data.validUTC)&&stamp(data.expiresUTC)&&
+        data.issuedUTC.startsWith(data.published)&&data.expiresUTC.startsWith(data.expires)&&
+        data.validUTC<data.expiresUTC&&data.issuedUTC<data.expiresUTC,'Проверьте период в UTC')
+      const display=s=>s.slice(0,16).replace('T',' ')
+      range='выпуск '+display(data.issuedUTC)+' · '+display(data.validUTC)+' — '+display(data.expiresUTC)+' UTC'
+    }
+    return {bounds:validBounds(data),label:data.publisher+' · '+url.hostname+' · '+range}
   }
 
   // Read an ordinary SQLite rowid table one page at a time. No SQL execution.

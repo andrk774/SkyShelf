@@ -22,7 +22,7 @@ if [[ "${SKY_ANDROID8:-}" == 1 ]]; then
 fi
 if [[ "${SKY_STUB_16K:-}" == 1 ]]; then
     [[ "$flavor" == offline && "$api" == 35 && -z "${DJI_FLAVOR:-}" && -z "${SKY_PREVIOUS_APK:-}" ]]
-    tag=google_apis_ps16k; pages=16384; gpu=lavapipe; enabled=yes; ram=6144; features=()
+    tag=google_apis_ps16k; pages=16384; ram=6144
 fi
 image="system-images;android-$api;$tag;$abi"
 sysdir="system-images/android-$api/$tag/$abi"
@@ -112,8 +112,18 @@ echo "Android API $api · PAGE_SIZE=$size · ABI $abis" | tee -a "$GITHUB_STEP_S
 [[ "$size" == "$pages" ]]
 [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == "$api" ]]
 if [[ $pages == 16384 ]]; then
-    # Let the image finish package updates before starting the WebView renderer.
-    timeout 150 adb shell am wait-for-broadcast-idle
+    # This Android 15 image sometimes restarts system_server during its first
+    # boot. Wait for the package manager AND broadcasts before installing.
+    settled=false
+    for attempt in 1 2 3; do
+        if timeout 10 adb shell pm path android | grep -q '^package:' &&
+           timeout 150 adb shell am wait-for-broadcast-idle > "$RUNNER_TEMP/broadcast-idle.log"; then
+            settled=true
+            break
+        fi
+        sleep 12
+    done
+    [[ "$settled" == true ]]
 fi
 if [[ "$api" == 26 ]]; then
     adb shell dumpsys webviewupdate | grep -iE 'current webview|preferred webview|minimum webview' | head -6 >> "$GITHUB_STEP_SUMMARY" || true
