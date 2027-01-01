@@ -8,6 +8,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
 final class Files {
+    static boolean localAsset(String file) {
+        return file.matches("(index|compat)[.]html|(style|desk|equipment|research|journal|training|sensors|planner)[.]css|(language|compat|app|sync|core|desk|privacy|training|equipment|research|journal|sensors|planner)[.]js|drone[.]svg|(models|updates|firmware|research-data)[.]json");
+    }
     static boolean official(String url) {
         try {
             URI u = URI.create(url);

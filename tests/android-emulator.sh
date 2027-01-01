@@ -205,9 +205,9 @@ if [[ "${SKY_STUB_16K:-}" == 1 ]]; then
 fi
 if [[ "$flavor" == hub ]]; then
     visit 'Сервер' 'Адрес сервера' server
-else
-    visit 'Модели' 'Сравнить' models
 fi
+visit 'Модели' 'Сравнить' models
+visit 'Сравнить матрицы камер' 'Модель или камера' sensors
 visit 'Обзор' 'DJI Phantom 3 Advanced' returned
 
 # Require an image with ARM64 translation for the original DJI APK.

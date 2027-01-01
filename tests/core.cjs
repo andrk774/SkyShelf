@@ -4,6 +4,11 @@ const models=require('../app/src/main/assets/models.json')
 const updates=require('../app/src/main/assets/updates.json')
 const fw=require('../app/src/main/assets/firmware.json')
 assert.equal(models.length,82)
+for(const model of ['300','350']){
+  assert.equal(core.simple('M'+model+' RTK'),core.simple('DJI Matrice '+model+' RTK'))
+}
+assert.deepEqual(core.find(models,'Osmo+','Все',[]).map(r=>r.name),['DJI Osmo+'])
+assert.equal(core.find(models,'Lightbridge 2 A3','Все',[])[0].name,'DJI Lightbridge 2 + A3')
 assert.equal(new Set(models.map(m=>m.name)).size,models.length)
 assert.equal(core.find(models,'','4',[]).length,46)
 assert.equal(core.find(models,'','5',[]).length,17)

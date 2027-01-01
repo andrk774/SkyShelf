@@ -46,6 +46,8 @@ time{white-space:nowrap;color:#9ddddd}
 .sensorPair>div+div .sensorData{border-color:#c78231}
 .sensorData b{font-size:1.2em;font-variant-numeric:tabular-nums}
 .sensorData p,.sensorData div,.sensorCredit,.sensorResult+p,.sensorCustom{font-size:14px;margin:6px 0}
+.sensorRefs summary{min-height:44px;line-height:24px;padding:10px 0;font-size:14px;cursor:pointer}
+.sensorRefs span{display:block;margin-bottom:8px}
 .sensorRefs button.text,.sensorRefs a{margin-right:6px;text-align:left;padding-left:0;overflow-wrap:anywhere}
 .sensorRefs span,.sensorCredit span{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 .sensorResult{line-height:1.45;text-align:center;background:#0d2534;color:#ecf7ff;border-radius:14px;padding:14px;margin:12px 0}
@@ -53,6 +55,10 @@ time{white-space:nowrap;color:#9ddddd}
 .sensorResult b{color:#ecf7ff}
 .sensorCustom>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sensorCustom input{background:var(--soft,#112839);border-radius:8px;padding:10px;border:1px solid #618394;color:inherit;font:inherit}
+.sensorCustom input[aria-invalid=true]{border-color:#fa8b65;outline:1px solid #fa8b65}
+.sensorPair .sensorError{border-left:3px solid #fa8b65;padding-left:10px}
+.sensorManual{min-height:44px;padding:8px 12px;border:1px solid #618394;background:transparent;color:inherit;border-radius:10px;cursor:pointer}
+.sensorPair [hidden]{display:none}
 @media(max-width:600px){.sensorPair{grid-template-columns:minmax(0,1fr);gap:4px}}
 </style>
 <script>
@@ -126,7 +132,11 @@ const SkySensors=(()=>{
   add('Mini 4 Pro',main,inch13,p48,support('mini-4-pro'),{
     ...estimate(1.2,dc('mini-4-pro')),refs:[dc('mini-4-pro'),dji+'mini-4-pro'],note:'Шаг 2,4 мкм после объединения четырёх пикселей не применим к снимку 48 Мп.'})
   add('Mini 4 Pro',main,inch13,'4032×3024',support('mini-4-pro'),paper(9.7,7.3,doi('10.3390/heritage7110290')),'Фото 12 Мп')
-  add('Mini 5 Pro',main,large,p50,specs('mini-5-pro'),estimate(1.6,dc('mini-5-pro')))
+  const wide50=slug=>({
+    ...estimate(1.6,dc(slug)),
+    note:'При шаге 1,6 мкм площадь сетки получается 128,85 мм². В той же базе DroneCompare указано 116 мм². Область считывания не подтверждена.'
+  })
+  add('Mini 5 Pro',main,large,p50,specs('mini-5-pro'),wide50('mini-5-pro'))
   add('Spark','FC1102',small,'3968×2976',support('spark'),paper(6.17,4.56,article(9460411)))
   add('Mavic Air',main,small,'4056×3040',support('mavic-air'),estimate(1.5,doi('10.3390/drones4020013')))
   add('Mavic Air 2',main,half,'8000×6000',support('mavic-air-2'),paper(6.4,4.8,'https://arxiv.org/pdf/2303.02962#page=13'))
@@ -134,7 +144,7 @@ const SkySensors=(()=>{
   for(const name of ['Air 3','Air 3S']){
     const slug=name==='Air 3'?'air-3':'air-3s'
     if(name==='Air 3')add(name,wide,inch13,p48,specs(slug),estimate(1.2,dc(slug)))
-    else add(name,wide,large,p50,specs(slug),estimate(1.6,dc(slug)))
+    else add(name,wide,large,p50,specs(slug),wide50(slug))
     add(name,medium,inch13,p48,specs(slug),estimate(1.2,dc(slug)))
   }
   add('Mavic Pro','FC220',small,p12,support('mavic'),paper(6.16,4.55,doi('10.3390/agriengineering7010017')))
@@ -155,7 +165,10 @@ const SkySensors=(()=>{
     note:'TechInsights указала шаг пикселя после разборки основной камеры OmniVision. Оценка для кадра 100 Мп без масштабирования. Полные границы сенсора неизвестны.'
   })
   add('Mavic 4 Pro',medium,inch13,p48,m4,estimate(1.2,dc('mavic-4-pro')))
-  add('Mavic 4 Pro',tele,inch15,p50,m4,estimate(1,dc('mavic-4-pro')))
+  add('Mavic 4 Pro',tele,inch15,p50,m4,{
+    ...estimate(1,dc('mavic-4-pro')),
+    note:'При шаге 1 мкм площадь сетки равна 50,33 мм². DroneCompare указывает 55 мм². Границы кадра неизвестны.'
+  })
   add('O3 Air Unit',main,'1/1,7″','',support('o3-air-unit'),{
     ...related(7.6,5.7,'PCMag и Oscar Liang связывают модуль с Avata. Номинал взят из Air Pixels для Avata. Область видеозаписи O3 неизвестна.',
       'https://www.pcmag.com/news/diy-drones-get-an-upgrade-with-dji-o3-air-unit-camera',
@@ -180,7 +193,10 @@ const SkySensors=(()=>{
   add('Avata 2',main,inch13,p12,specs('avata-2'),nominal(9.6,7.2,'avata-2'))
   for(const name of ['Neo','Neo 2']){
     const slug=name==='Neo'?'neo':'neo-2'
-    add(name,main,half,p12,specs(slug),estimate(name==='Neo'?1.55:1.5,dc(slug)))
+    add(name,main,half,p12,specs(slug),name==='Neo'?estimate(1.55,dc(slug)):{
+      ...estimate(1.5,dc(slug)),
+      note:'При шаге 1,5 мкм площадь сетки равна 27 мм². DroneCompare указывает 29 мм². Границы кадра неизвестны.'
+    })
   }
   add('Flip',main,inch13,p48,specs('flip'),estimate(1.2,dc('flip')))
   const litoArea=29 // mm², rounded in DroneCompare. Assume a 4:3 active rectangle.
@@ -201,9 +217,9 @@ const SkySensors=(()=>{
     for(const side of ['A','B'])add(name,'Модуль '+side,'1/1,1″',known?'4000×4000':'',specs(slug),info,'Панорама 8K')
   }
 
-  add('Phantom 3 Standard',main,small,p12,support('phantom-3-standard'),{
-    ...estimate(1.624,doi('10.3390/rs12050876')),
-    note:'Расчёт по шагу пикселя из раздела 3.2 статьи. Точные границы активной области не подтверждены.'
+  add('Phantom 3 Standard','FC300C',small,p12,support('phantom-3-standard'),{
+    ...estimate(1.624,doi('10.3390/rs12050876'),doi('10.3390/land10070673'),'https://arxiv.org/pdf/2203.11447#page=4'),
+    note:'Шаг из раздела 3.2 первой работы даёт 6,496 × 4,872 мм. В других работах указаны 6,17 × 4,56 и 6,17 × 4,55 мм. Точные границы активной области не подтверждены.'
   })
   add('Phantom 3 Advanced','FC300S',small,p12,support('phantom-3-adv'),{
     ...paper(6.16,4.62,doi('10.3390/rs11030265'),doi('10.3390/drones4030049'),doi('10.53093/mephoj.1176847')),
@@ -214,9 +230,11 @@ const SkySensors=(()=>{
     ...paper(6.317,4.738,doi('10.3390/rs11030248')),scope:'Фокальная плоскость',
     note:'Авторы указывают эти размеры для Phantom 3 4K. Шаг 1,57 мкм для кадра 4000 × 3000 даёт 6,28 × 4,71 мм. Границы снимка не уточнены.'
   })
-  add('Phantom 3 SE',main,small,p12,'https://dl.djicdn.com/downloads/phantom_3/User%20Manual/Phantom_3_SE_User_Manual_v1.0_en.pdf#page=45',{
-    refs:['https://commons.wikimedia.org/wiki/File:Barrio_Butarque.jpg'],
-    note:'В EXIF снимка FC300SE указаны 3,61 мм и эквивалент 20 мм. Округлённые фокусные расстояния и угол обзора 94° не позволяют точно определить размеры.'
+  add('Phantom 3 SE','FC300SE',small,p12,'https://dl.djicdn.com/downloads/phantom_3/User%20Manual/Phantom_3_SE_User_Manual_v1.0_en.pdf#page=45',{
+    kind:'nominal',mm:[6.3,4.7],scope:'Сенсор',
+    refs:['https://www.djzphoto.com/blog/2018/12/5/dji-drone-quick-specs-amp-comparison-page',
+      'https://www.litchiutilities.com/fov.php','https://commons.wikimedia.org/wiki/File:Barrio_Butarque.jpg'],
+    note:'DJZ Photography и Litchi Utilities указывают одинаковый номинал без методики измерения. В Litchi профиль объединён с Phantom 4. Фокусное расстояние из EXIF не определяет границы кадра.'
   })
   add('Phantom 4',main,small,p12,support('phantom-4'),paper(6.17,4.60,article(10384031)))
   add('Phantom 4 Advanced',main,large,p20,support('phantom-4-adv'),{
@@ -403,7 +421,10 @@ const SkySensors=(()=>{
     add(name,'Камера с зумом','1/1,8″','7328×5496',h30Specs,dimensions(7.18,5.32,
       'Пропорции из Air Pixels немного отличаются от 4∶3. Границы кадра 40 Мп неизвестны.'))
   }
-  add('Zenmuse H30T',wide,inch13,'4032×3024',h30Specs,estimate(2.4,doi('10.26240/heal.ntua.33781')),'Фото 12 Мп')
+  add('Zenmuse H30T',wide,inch13,'4032×3024',h30Specs,{
+    ...estimate(2.4,doi('10.26240/heal.ntua.33781')),
+    note:'Шаг 2,4 мкм для фото 12 Мп сверили по фрагменту дипломной работы в поисковой выдаче. Полный текст работы был недоступен.'
+  },'Фото 12 Мп')
   thermal('Zenmuse H30T',h30Specs,12,'1280×1024')
 
   add('Zenmuse L1','Картографическая RGB',large,p20,support('zenmuse-l1'),official(13.13,8.76,help('3639',true)))
@@ -445,17 +466,22 @@ const SkySensors=(()=>{
     note:'Оценка квадратного видео при считывании 1∶1 по объединённым пикселям. Стабилизация и изменение масштаба могут менять охват.'
   },'Видео 4K Custom')
   add('Osmo Nano',main,inch13,'6880×5160',specs('nano'),{
-    note:'Шаг из описания 4K не переносится на фото 35 Мп. Отдельная оценка доступна для видео.'
+    ...estimate(1.197,'https://technode.com/2025/09/24/dji-unveils-52g-osmo-nano-wearable-camera-with-compact-magnetic-design-and-flexible-viewing-angles/',
+      'https://www.airphotography.ca/dji-osmo-nano-review-small-wearable-pov-action-camera/',
+      'https://www.ovt.com/wp-content/uploads/2023/09/OV50H-PB-v1.1-WEB.pdf#page=2'),
+    scope:'Сетка фото',
+    note:'TechNode и Air Photography называют OV50H. DJI модель сенсора не подтвердила. У OV50H область изображения 9,844 × 7,431 мм. Оценка выше относится только к фото 35 Мп при считывании 1∶1.'
   })
   add('Osmo Nano',main,inch13,'3840×2880',specs('nano'),{
-    ...grid(2.4,dji+'nano'),note:'Условная оценка при считывании 1∶1. В сноске 6 DJI указаны 4K, 30 кадров/с, D-Log M и ISO 100. Кроп и масштабирование неизвестны.'
+    ...grid(2.4,dji+'nano'),note:'Условная оценка при считывании 1∶1. В сноске 6 DJI указаны 4K, 30 кадров/с, D-Log M и ISO 100. Пропорции тестового кадра, кроп и масштабирование неизвестны.'
   },'Видео 4K 4∶3 · 30 к/с')
   add('Osmo Pocket',main,small,p12,specs('osmo-pocket'),estimate(1.55,
     'https://www.cined.com/dji-osmo-pocket-tiny-3-axis-stabilized-camera-with-4k-60fps-recording/',
     'https://www.heliguy.com/blogs/posts/first-look-at-dji-osmo-pocket/'))
   add('Pocket 2',main,'1/1,7″','9216×6912',specs('pocket-2'),{
     ...estimate(0.8,'https://www.igeekphone.com/dji-pocket-2-review-ptz-4k-camera-in-your-pocket/',
-      'https://www.asus.com/mobile-handhelds/phones/zenfone/zenfone-8/techspec/'),
+      'https://www.asus.com/mobile-handhelds/phones/zenfone/zenfone-8/techspec/',
+      'https://www.digitalcameraworld.com/reviews/dji-pocket-2-review'),
     note:'iGeekPhone предполагает, что установлен IMX686. ASUS указывает для этого сенсора шаг 0,8 мкм в режиме 64 Мп. Шаг 1,6 мкм относится к 16 Мп. DJI модель сенсора не подтвердила.'
   })
   add('Osmo Pocket 3',main,large,'3840×2160',specs('osmo-pocket-3'),{
@@ -496,7 +522,7 @@ const SkySensors=(()=>{
     if(hostname==='doi.org')return 'DOI '+pathname.slice(1)
     if(hostname==='pmc.ncbi.nlm.nih.gov')return pathname.split('/')[2]
     if(hostname==='dronecompare.org')return 'DroneCompare'
-    if(hostname==='arxiv.org')return 'arXiv · рис. 6'
+    if(hostname==='arxiv.org')return 'arXiv · '+pathname.split('/').pop()
     if(hostname==='vfxcamdb.com')return 'VFX Camera Database'
     if(url===z3Sensor)return 'DJI · пресс-релиз (США)'
     if(url===x3Dimensions)return 'DJI · Zenmuse X3'
@@ -511,7 +537,7 @@ const SkySensors=(()=>{
     const note=row.note||(!row.mm?'Для этой камеры проверенных размеров в миллиметрах нет.':'')
     return `<div class="sensorData"><p>${describe(row)}</p><b>${size(row)}</b>
       <div>${basis(row)}${pitch}</div>${note?'<p>'+note+'</p>':''}
-      <div class="sensorRefs">${row.sources.map(url=>link(url,sourceLabel(url))).join(' ')}</div></div>`
+      <details class="sensorRefs"><summary>Источники (${row.sources.length})</summary>${row.sources.map(url=>link(url,sourceLabel(url))).join(' ')}</details></div>`
   }
   const method='Знак ≈ отмечает расчёты и справочные оценки. Размер сетки кадра получен по шагу пикселя при условии считывания без изменения масштаба. Кадр может занимать лишь часть матрицы. Дюймовый формат не определяет точные размеры. Для измерений по снимку нужна калибровка.'
   function metric(a,b){
@@ -535,8 +561,8 @@ const SkySensors=(()=>{
     const result=root.querySelector('.sensorResult')
     function render(){
       const mm=selections.map(s=>s.read())
-      const manual=selections.some(s=>!s.current().mm)
-      const approx=selections.some(s=>approximate(s.current()))
+      const manual=selections.some(s=>s.manual())
+      const approx=selections.some(s=>!s.manual()&&s.current()&&approximate(s.current()))
       const note=(manual?'Есть ручные данные. ':'')+(approx?'Сравнение по оценке. ':'')
       result.innerHTML=mm.every(Boolean)?note+metric(...mm):'Для сравнения площадей нужны обе пары размеров в миллиметрах.'
     }
@@ -544,9 +570,11 @@ const SkySensors=(()=>{
       const section=document.createElement('div')
       section.innerHTML=`<label>${letter} · Модель или камера<select>${options(names.map(name=>name.slice(4)))}</select></label>
         <label>${letter} · Камера и режим<select></select></label><div class="sensorCard"></div>
+        <button type="button" class="sensorManual" hidden></button>
         <div class="sensorCustom" hidden>Свой замер, от 0,01 до 100 мм
         <div><label>Ширина<input inputmode="decimal" maxlength="10" placeholder="мм"></label>
         <label>Высота<input inputmode="decimal" maxlength="10" placeholder="мм"></label></div>
+        <p class="sensorError" role="status" hidden>Введите число от 0,01 до 100 мм, до 6 знаков после запятой.</p>
         <p>Ручные значения действуют до смены камеры и не сохраняются.</p></div>`
       root.querySelector('.sensorPair').appendChild(section)
       const [device,mode]=section.querySelectorAll('select')
@@ -554,29 +582,55 @@ const SkySensors=(()=>{
       const inputs=[...section.querySelectorAll('input')]
       const group=()=>rowsFor(names[device.value])
       const current=()=>group()[mode.value]
-      device.selectedIndex=names.indexOf(devices.has(initial[i])?initial[i]:defaults[i])
+      const toggle=section.querySelector('.sensorManual')
+      const error=section.querySelector('.sensorError')
+      const placeholder=initial[i]===null?'Выберите камеру':other[initial[i]]
+      if(placeholder){
+        device.add(new Option(initial[i]?.slice(4)||placeholder,''),0)
+        device.value=''
+      }else device.value=String(names.indexOf(devices.has(initial[i])?initial[i]:defaults[i]))
+      function setManual(active){
+        custom.hidden=!active
+        toggle.textContent=active?'Вернуть оценку':'Ввести свой замер'
+        toggle.setAttribute('aria-expanded',String(active))
+        error.hidden=true
+        inputs.forEach(input=>{input.value='';input.removeAttribute('aria-invalid')})
+      }
+      toggle.onclick=()=>{
+        setManual(custom.hidden)
+        render()
+        if(!custom.hidden)inputs[0].focus()
+      }
       function changeMode(){
         const row=current()
-        section.querySelector('.sensorCard').innerHTML=detail(row,link)
-        custom.hidden=!!row.mm
-        inputs.forEach(input=>{input.value=''})
+        const card=section.querySelector('.sensorCard')
+        if(row)card.innerHTML=detail(row,link)
+        else card.textContent=placeholder
+        toggle.hidden=!row||!approximate(row)
+        setManual(!!row&&!row.mm)
       }
       function changeDevice(){
         mode.innerHTML=options(group().map(r=>[r.channel,r.mode,r.format,r.pixels].filter(Boolean).join(' · ')))
-        mode.disabled=group().length===1
+        if(!group().length)mode.add(new Option('Выберите камеру',''))
+        mode.disabled=group().length<2
         changeMode()
       }
       changeDevice()
       device.onchange=()=>{changeDevice();render()}
       mode.onchange=()=>{changeMode();render()}
       inputs.forEach(input=>{input.oninput=render})
-      selections.push({current,read(){
-        if(current().mm)return current().mm
+      selections.push({current,manual:()=>!custom.hidden,read(){
+        if(!current())return null
+        if(custom.hidden)return current().mm
         const values=inputs.map(input=>{
           const s=input.value.trim()
-          return /^\d{1,3}([.,]\d{1,6})?$/.test(s)?Number(s.replace(',','.')):NaN
+          const n=/^\d{1,3}([.,]\d{1,6})?$/.test(s)?Number(s.replace(',','.')):NaN
+          const valid=n>=0.01&&n<=100
+          input.setAttribute('aria-invalid',String(!!s&&!valid))
+          return valid?n:null
         })
-        return values.every(n=>n>=0.01&&n<=100)?values:null
+        error.hidden=!inputs.some(input=>input.getAttribute('aria-invalid')==='true')
+        return values.every(Boolean)?values:null
       }})
     }
     render()

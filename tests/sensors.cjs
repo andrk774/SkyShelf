@@ -99,6 +99,14 @@ for(const name of ['Osmo Action 6','Osmo Nano']){
 }
 assert.deepEqual(get('Osmo Action 6')[1].mm,[9.216,9.216])
 assert.deepEqual(get('Osmo Nano')[1].mm,[9.216,6.912])
+assert.deepEqual(get('Osmo Nano')[0].mm,[8.23536,6.17652])
+assert.equal(get('Osmo Nano')[0].kind,'estimate')
+assert.equal(get('Phantom 3 SE')[0].kind,'nominal')
+assert.deepEqual(get('Phantom 3 SE')[0].mm,[6.3,4.7])
+for(const row of [get('Mini 5 Pro')[0],get('Air 3S')[0],get('Mavic 4 Pro')[2],get('Neo 2')[0]]){
+  assert.match(row.note,/DroneCompare/)
+  assert(data.approximate(row))
+}
 assert.equal(get('Osmo Action 5 Pro')[0].pitch,1.2)
 assert.deepEqual(get('Pocket 2')[0].mm,[7.3728,5.5296])
 assert(data.detail(get('Avata 2')[0],(url,label)=>label).includes('airpixels.com'))

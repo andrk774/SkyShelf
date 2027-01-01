@@ -1,6 +1,7 @@
 'use strict'
 const Core = (() => {
-  const simple = s => String(s).toLowerCase().replace(/dji|[^a-zа-яё0-9]/g, '')
+  const simple = s => String(s).toLowerCase().replace(/osmo\s*\+/g,'osmoplus').replace(/dji|[^a-zа-яё0-9]/g, '')
+    .replace(/^m(300|350)rtk$/, 'matrice$1rtk')
   function find(models, query, group, stars) {
     const q = simple(query)
     return models.filter(m =>

@@ -8,6 +8,8 @@
 .sensorPair>div+div .sensorData{border-color:#c78231}
 .sensorData b{font-size:1.2em;font-variant-numeric:tabular-nums}
 .sensorData p,.sensorData div,.sensorCredit,.sensorResult+p,.sensorCustom{font-size:14px;margin:6px 0}
+.sensorRefs summary{min-height:44px;line-height:24px;padding:10px 0;font-size:14px;cursor:pointer}
+.sensorRefs span{display:block;margin-bottom:8px}
 .sensorRefs button.text,.sensorRefs a{margin-right:6px;text-align:left;padding-left:0;overflow-wrap:anywhere}
 .sensorRefs span,.sensorCredit span{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 .sensorResult{line-height:1.45;text-align:center;background:#0d2534;color:#ecf7ff;border-radius:14px;padding:14px;margin:12px 0}
@@ -15,4 +17,8 @@
 .sensorResult b{color:#ecf7ff}
 .sensorCustom>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sensorCustom input{background:var(--soft,#112839);border-radius:8px;padding:10px;border:1px solid #618394;color:inherit;font:inherit}
+.sensorCustom input[aria-invalid=true]{border-color:#fa8b65;outline:1px solid #fa8b65}
+.sensorPair .sensorError{border-left:3px solid #fa8b65;padding-left:10px}
+.sensorManual{min-height:44px;padding:8px 12px;border:1px solid #618394;background:transparent;color:inherit;border-radius:10px;cursor:pointer}
+.sensorPair [hidden]{display:none}
 @media(max-width:600px){.sensorPair{grid-template-columns:minmax(0,1fr);gap:4px}}

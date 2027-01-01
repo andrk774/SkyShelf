@@ -278,8 +278,13 @@
   }
   function recommend(){
     const sdk=$('useDrone').checked,server=$('useServer').checked,online=$('useKey').checked
-    const model=selected.sdk==='—'?'Поддержка SDK у этой модели не подтверждена.':`Для ${e(selected.name)} проверьте MSDK ${e(selected.sdk)} и совместимость пульта.`
-    $('advice').innerHTML=`<b>${sdk&&online&&selected.sdk!=='—'?'MSDK '+e(selected.sdk):server?'Hub':'Offline'}</b><p>${sdk?model+' Нужен ключ для пакета и интернет для первой регистрации. ':''}${server?'Для синхронизации нужен свой сервер HTTPS. ':''}${!sdk&&!server?'Каталог и журнал доступны без сети и ключа. ':''}Offline и Hub устанавливаются вместо друг друга при совпадении подписи. Перед заменой экспортируйте записи.</p>`
+    const supported=!unknownDevice()&&selected.sdk!=='—'
+    const model=!supported?'Поддержка SDK у этой модели не подтверждена.':`Для ${e(selected.name)} проверьте MSDK ${e(selected.sdk)} и совместимость пульта.`
+    $('advice').innerHTML=`<b>${sdk&&online&&supported?'MSDK '+e(selected.sdk):server?'Hub':'Offline'}</b><p>${sdk?model+' Нужен ключ для пакета и интернет для первой регистрации. ':''}${server?'Для синхронизации нужен свой сервер HTTPS. ':''}${!sdk&&!server?'Каталог и журнал доступны без сети и ключа. ':''}Offline и Hub устанавливаются вместо друг друга при совпадении подписи. Перед заменой экспортируйте записи.</p>`
+  }
+  window.deskConnection=()=>{
+    recommend()
+    $('deskCapabilities').innerHTML=`${[['Каталог и журнал',true],['Сервер',syncEnabled],['Связь с дроном',link.connected],['Камера',link.connected&&link.camera],['Подвес',link.connected&&link.gimbal]].map(([k,a])=>`<p>${k} · ${tag(a?'доступно':'не подтверждено',!a)}</p>`).join('')}`
   }
   window.deskView=()=>{
     $('desk').innerHTML=`<h1>Инструменты</h1>
@@ -294,7 +299,7 @@
       <p>SDK · Software Development Kit, набор средств разработки. MSDK — мобильная версия. ABI · Application Binary Interface, совместимость машинного кода с архитектурой телефона.</p>
       <p>Aircraft — аппарат. Remote Controller — пульт. Gimbal — подвес камеры. Registration failed — регистрация не удалась. No signal — нет сигнала.</p>
       <h3>Возможности сейчас</h3>
-      ${[['Каталог и журнал',true],['Сервер',syncEnabled],['Связь с дроном',link.connected],['Камера',link.connected&&link.camera],['Подвес',link.connected&&link.gimbal]].map(([k,a])=>`<p>${k} · ${tag(a?'доступно':'не подтверждено',!a)}</p>`).join('')}
+      <div id="deskCapabilities"></div>
       ${btn('info','Проверить телефон')}</div>
       <div class="panel"><h3>Отображение</h3>${preferences.map(([k,v])=>`<label><input type="checkbox" data-pref="${k}" ${prefs[k]?'checked':''}> ${v}</label>`).join('')}
       <label>Палитра графиков журнала<select id="deskPalette" data-pref="palette">
@@ -337,6 +342,6 @@
     $('undo').onclick=()=>{if(previous){prefs=previous;previous=null;store('appearance',prefs);apply();window.deskView()}}
     $('present').onclick=()=>{go('training');document.body.classList.add('showcase')}
     $('printHelp').onclick=()=>typeof Sky.printSheet==='function'?Sky.printSheet():window.print()
-    search();recommend()
+    search();window.deskConnection()
   }
 })()

@@ -139,7 +139,7 @@ public final class MainActivity extends Activity {
                 String url=req.getUrl().toString();
                 if (url.startsWith(ORIGIN)) {
                     String file=url.substring(ORIGIN.length());
-                    if (file.matches("(index|compat)[.]html|(style|desk|equipment|research|journal|training|planner)[.]css|(language|compat|app|sync|core|desk|privacy|training|equipment|research|journal|planner)[.]js|drone[.]svg|(models|updates|firmware|research-data)[.]json")) {
+                    if (Files.localAsset(file)) {
                         String mime=file.endsWith("html")?"text/html":file.endsWith("css")?"text/css":
                             file.endsWith("svg")?"image/svg+xml":file.endsWith("js")?"application/javascript":"application/json";
                         try { return new WebResourceResponse(mime,"UTF-8",getAssets().open(file)); }

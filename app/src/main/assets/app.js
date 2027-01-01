@@ -64,7 +64,7 @@ function go(where) {
   if(page==='home')home()
   if(page==='models')catalog()
   if(page==='log')journal()
-  if(page==='updates')archive(selected.name)
+  if(page==='updates'&&!$('archive').children.length)archive($('product').value?'':defaultProduct())
   if(page==='info')info()
   if(page==='hub')window.hubView()
   window.scrollTo(0,where==='models'?window.deskListTop||0:0)
@@ -77,9 +77,13 @@ function info(refresh=true){
   ${syncEnabled?btn('hub','Мой сервер','','action'):''}
   ${btn('url','DJI Developer','https://developer.dji.com/mobile-sdk/')}`
 }
+function unknownDevice(data=link){
+  return data.connected&&(!data.model||Core.simple(data.model)!==Core.simple(selected.name))
+}
 function home(){
   const m=selected
-  $('model').textContent=m.name
+  const unknown=unknownDevice()
+  $('model').textContent=unknown?link.model||'Модель не определена':m.name
   $('badges').innerHTML=tag(m.sdk==='—'?'SDK не подтверждён':'MSDK '+m.sdk)+(m.app==='—'?'':tag(m.app))
   const launch=['DJI Fly','DJI GO 4','DJI GO'].includes(m.app)
   $('details').innerHTML=`<div class="panel"><b>Совместимость</b>
@@ -88,6 +92,11 @@ function home(){
     <div class="actions">${launch?btn('dji','Открыть '+m.app,m.app):''}${btn('url','Источник DJI',m.url)}</div>
     ${appPages[m.app]?btn('url','Загрузить '+m.app+' с сайта DJI','https://www.dji.com/downloads/djiapp/'+appPages[m.app],'text'):''}
     </div>`
+  if(unknown){
+    const pending=!link.model||/\b(series|unknown)\b/i.test(link.model)
+    $('badges').innerHTML=tag(pending?'Модель не определена':'Вне каталога',true)
+    $('details').innerHTML='<div class="panel">Не удалось точно определить модель подключённого устройства. Проверьте название в приложении DJI.</div>'
+  }
   checks()
   dashboard()
 }
@@ -148,12 +157,28 @@ function sensorLink(url,label){
   if(host.endsWith('.dji.com')||host==='dl.djicdn.com'||host==='terra-1-g.djicdn.com')return btn('url',label,url,'text')
   return `<span>${e(label)} · ${e(url)}</span>`
 }
+function closeSensors(){
+  $('sensorTool').open=false
+  $('sensorView').replaceChildren()
+}
 function showSensors(names){
   SkySensors.mount($('sensorView'),sensorLink,names)
   $('sensorTool').open=true
 }
+function setModel(m){
+  if(m===selected)return
+  selected=m
+  check=[]
+  prev=''
+  store('selected',m.name)
+  $('product').value=''
+  $('archive').replaceChildren()
+  closeSensors()
+  pair=[]
+  compare=false
+}
 $('sensorTool').ontoggle=()=>{
-  if($('sensorTool').open&&!$('sensorView').children.length)showSensors([selected?.name])
+  if($('sensorTool').open&&!$('sensorView').children.length)showSensors([unknownDevice()?null:selected?.name])
 }
 function cameraSummary(name){
   const rows=SkySensors.rowsFor(name)
@@ -161,10 +186,24 @@ function cameraSummary(name){
   return rows.map(r=>`<div>${e(r.channel)} · ${e(r.mode)} · ${e(SkySensors.size(r))} · ${e(SkySensors.basis(r))}</div>`).join('')
 }
 function catalog() {
-  const q=Core.find(models,$('search').value,group,fav)
+  const query=$('search').value
+  const term=Core.simple(query)
+  const q=Core.find(models,query,group,fav)
+  const extra=[]
+  if(term){
+    const exact=SkySensors.channels.filter(r=>Core.simple(r.channel)===term)
+    const matches=new Set((exact.length?exact:SkySensors.channels.filter(r=>
+      Core.simple(r.model).includes(term)||Core.simple(r.channel).includes(term))).map(r=>r.model))
+    for(const m of Core.find(models,'',group,fav)){
+      if(matches.has(m.name)&&!q.includes(m))q.push(m)
+    }
+    if(group==='Все'){
+      for(const name of matches)if(!models.some(m=>m.name===name))extra.push(name)
+    }
+  }
   $('filters').innerHTML=['Все','★','4','5','Без SDK'].map(s=>btn('filter',s==='★'?'★ Мои':/^[45]$/.test(s)?'SDK '+s:s,s,s===group?'active':'')).join('')
-  $('found').textContent='Найдено · '+q.length
-  $('comparison').innerHTML=compare?`<div class="panel"><b>Выберите две модели</b>
+  $('found').textContent='Найдено · '+(q.length+extra.length)
+  $('comparison').innerHTML=compare?`<div class="panel"><b>${pair.length===2?'Сравнение':'Выберите две модели'}</b>
     ${pair.map(i=>`<p>${e(models[i].name)} · ${e(models[i].app)} · SDK ${e(models[i].sdk)}</p>${pair.length===2?`<small>${e(models[i].note)}</small>${cameraSummary(models[i].name)}`:''}`).join('')}
     ${btn('compare','Закрыть сравнение','','text')}</div>`:''
   $('list').innerHTML=q.map(m=>{
@@ -173,21 +212,30 @@ function catalog() {
       <button class="star" aria-label="Избранное, ${e(m.name)}" aria-pressed="${fav.includes(m.name)}" data-act="star" data-id="${i}">${fav.includes(m.name)?'★':'☆'}</button></div>
       ${tag(m.sdk==='—'?'SDK не подтверждён':'MSDK '+m.sdk,m.sdk==='—')}${m.app!=='—'?tag(m.app):''}
       <p>${e(m.note)}</p>${SkySensors.rowsFor(m.name).length?btn('sensor','Матрицы',i,'text'):''}
-      ${compare?btn('pair',pair.includes(i)?'Убрать':'Сравнить',i,'action'):btn('select',m===selected?'К обзору':'Выбрать',i,'action')}</div>`
-  }).join('')||'<div class="panel">Ничего не найдено. Измените фильтр или запрос.<button data-act="clearSearch">Сбросить поиск</button></div>'
+      ${compare?btn('pair',pair.includes(i)?'Убрать':'Сравнить',i,'action'):
+        btn('select',m===selected&&!unknownDevice()?'К обзору':link.connected?'Подключено другое устройство':'Выбрать',i,'action',link.connected&&(m!==selected||unknownDevice()))}</div>`
+  }).join('')+extra.map(name=>`<div class="panel"><b>${e(name)}</b>
+    <p>Только в справочнике камер</p>${btn('sensorOnly','Матрицы',name,'action')}</div>`).join('')||'<div class="panel">Ничего не найдено. Измените фильтр или запрос.<button data-act="clearSearch">Сбросить поиск</button></div>'
+}
+function defaultProduct(){
+  return unknownDevice()?null:selected.name
 }
 function archive(name) {
   const q=Core.simple($('product').value)
   const list=products.filter(m=>Core.simple(m.n).includes(q))
-  const find=list.find(m=>Core.simple(m.n)===Core.simple(name))
-  $('archive').innerHTML=(!find&&name?'<option value="">Выберите устройство</option>':'')+
+  const find=name&&list.find(m=>Core.simple(m.n)===Core.simple(name))
+  $('archive').innerHTML=(!find&&name!==''?'<option value="">Выберите устройство</option>':'')+
     list.map(m=>`<option value="${products.indexOf(m)}" ${m===find?'selected':''}>${e(m.n)}</option>`).join('')
   $('archive').hidden=!list.length
   releases()
 }
 function releases(){
   const m=products[$('archive').value]
-  if(!m){$('releases').innerHTML='<p>Выберите устройство в архиве. Для некоторых моделей доступны только общие страницы DJI.</p>';return}
+  if(!m){
+    $('releases').innerHTML=$('archive').hidden?'<div class="panel">Ничего не найдено. '+btn('clearProduct','Сбросить поиск')+'</div>':
+      '<p>Выберите устройство в архиве. Для некоторых моделей доступны только общие страницы DJI.</p>'
+    return
+  }
   const local=firmware.filter(f=>Core.simple(f.name)===Core.simple(m.n)).reverse()
   $('releases').innerHTML=`<div class="panel"><b>${e(m.n)}</b>
     <p>Локальный снимок архива. Перед обновлением проверьте текущую версию на сайте DJI. Приложение не записывает прошивку на устройство.</p>
@@ -328,6 +376,7 @@ document.addEventListener('click',ev=>{
       $('spokenSummary').textContent='На '+new Date().toLocaleTimeString('ru-RU')+' · '+summary.join(' · ')
       break
     }
+    case 'clearProduct':$('product').value='';archive(defaultProduct());$('product').focus();break
     case 'clearSearch':group='Все';$('search').value='';catalog();$('search').focus();break
     case 'filter': group=id;catalog();break
     case 'star': {
@@ -335,16 +384,17 @@ document.addEventListener('click',ev=>{
       fav=fav.includes(name)?fav.filter(s=>s!==name):fav.concat(name)
       store('stars',fav);catalog();break
     }
+    case 'sensorOnly':
     case 'sensor':
-      showSensors([models[i].name])
+      showSensors([a==='sensorOnly'?id:models[i].name])
       $('sensorTool').scrollIntoView({block:'start'})
       break
-    case 'compare':compare=!compare;pair=[];$('sensorTool').open=false;catalog();break
+    case 'compare':compare=!compare;pair=[];closeSensors();catalog();break
     case 'pair':
       if(pair.includes(i))pair=pair.filter(n=>n!==i)
       else pair=pair.slice(-1).concat(i)
       catalog()
-      $('sensorTool').open=false
+      closeSensors()
       if(pair.length===2){
         const names=pair.map(n=>models[n].name)
         if(names.every(name=>SkySensors.rowsFor(name).length))showSensors(names)
@@ -352,8 +402,8 @@ document.addEventListener('click',ev=>{
       }
       break
     case 'select':
-      selected=models[i];check=[];prev='';store('selected',selected.name)
-      $('product').value=''
+      if(link.connected&&(models[i]!==selected||unknownDevice()))break
+      setModel(models[i])
       go('home');break
     case 'map':if(Core.gps(link))openMap(link.lat,link.lon);break
     case 'lastmap':{
@@ -411,7 +461,7 @@ document.addEventListener('click',ev=>{
 })
 window.useModel=name=>{
   const m=models.find(item=>item.name===name)
-  if(m&&!link.connected){selected=m;check=[];store('selected',m.name);go('home')}
+  if(m&&!link.connected){setModel(m);go('home')}
 }
 window.readTrack=text=>{
   if(record||historyRows.length>=20){toast('Нет места для новой записи');return}
@@ -434,18 +484,26 @@ window.onSky=data=>{
   window.equipmentUpdate?.(data,oldLink)
   if(!loaded)return
   if(record&&(!link.connected||newModel))stop(link.connected?'Смена модели':'Обрыв связи')
-  if(link.connected && newModel && link.model){
+  const wasUnknown=unknownDevice(oldLink)
+  if((changed||newModel)&&link.connected&&link.model){
     const match=models.find(m=>Core.simple(m.name)===Core.simple(link.model))
-    if(match && match!==selected) {
-      selected=match;check=[];prev=''
-      store('selected',match.name)
+    if(match && match!==selected){
+      setModel(match)
       if(page==='research')window.researchView()
-  if(page==='equipment')window.equipmentView()
-  if(page==='training')window.trainingView()
-  if(page==='privacy')PublicReport.open()
-  if(page==='desk')window.deskView()
-  if(page==='home')home()
     }
+  }
+  if(page==='desk'&&(changed||newModel||oldLink.camera!==link.camera||oldLink.gimbal!==link.gimbal))window.deskConnection()
+  if(changed||newModel){
+    if(unknownDevice()||wasUnknown){
+      check=[]
+      closeSensors()
+      $('product').value=''
+      $('archive').replaceChildren()
+    }
+    if(page==='updates'&&!$('archive').children.length)archive($('product').value?'':defaultProduct())
+    if(page==='equipment')window.refreshConnection()
+    if(page==='models')catalog()
+    if(page==='home')home()
   }
   $('status').textContent=link.connected?'На связи':link.family==='—'?(syncEnabled?'Hub':'Автономно'):'SDK '+link.family
   $('status').classList.toggle('ok',!!link.connected)
@@ -457,7 +515,8 @@ window.onSky=data=>{
 Promise.all(['models','updates','firmware'].map(name=>fetch(name+'.json').then(r=>r.json()))).then(result=>{
   ;[models,products,firmware]=result
   const initial=Sky.model()||read('selected',Sky.family()==='5'?'DJI Mini 4 Pro':'DJI Phantom 3 Advanced')
-  selected=models.find(m=>m.name===initial)||models[0]
+  const connected=link.connected&&link.model&&models.find(m=>Core.simple(m.name)===Core.simple(link.model))
+  selected=connected||models.find(m=>m.name===initial)||models[0]
   const beginView=()=>{
     loaded=true;go(window.startSection||window.startShortcut?.()||window.deskInitial?.()||'home');window.onSky(link)
   }

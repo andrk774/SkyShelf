@@ -72,7 +72,7 @@
         this.total+=now-this.off
         this.off=null
       }
-      if(data.model&&this.data.model&&data.model!==this.data.model){this.streams={};this.angle=null}
+      if(data.connected&&this.data.connected&&data.model!==this.data.model){this.streams={};this.angle=null}
       this.data=data
       const warning=String(data.status||'').match(/(?:Ошибка DJI · |Ошибка регистрации DJI 4 • |Регистрация не удалась · (?:Ошибка DJI · )?)(.*)/)
       const code=warning?warning[1].slice(0,80):null
@@ -311,18 +311,22 @@
     const found=product?.p?.find(([title])=>/user manual|руководство пользователя/i.test(title))
     return found?.[1]||product?.u||'https://www.dji.com/downloads'
   }
+  const connectionSdk=data=>data.connected&&versions[data.family]?data.family:selected.sdk
   function diagnostics(data){
-    const n=stage(data,selected.sdk),sdk=versions[data.family],error=String(data.status||'')
+    const n=stage(data,connectionSdk(data)),sdk=versions[data.family],error=String(data.status||'')
     return badge(sdk?'DJI SDK '+sdk:'Автономно')+'<ol class="eq-path">'+stages.map((s,i)=>
       '<li class="'+(i<n||n===3?'past':i===n?'here':'')+'">'+s+'</li>').join('')+'</ol>'+
       note(error)+(error.match(/certificate|ssl|сертификат/i)?note('Проверьте дату, время и часовой пояс Android. Включите автоматическую установку времени.'):'')+
-      hint('Для поддержки · '+report(data,selected.sdk))+
+      hint('Для поддержки · '+report(data,connectionSdk(data)))+
       (data===link?button('report','Сохранить обезличенную сводку','','text'):'')
   }
   function connectButton(){
     return !link.connected&&link.available&&selected.sdk.includes(link.family)?btn('connect','Подключить пульт','','action'):''
   }
   function connection(){
+    if(unknownDevice())return section(link.model||'Модель не определена',
+      '<div id="eqConnection">'+diagnostics(link)+'</div>'+
+      hint('SDK пока не сообщил точную модель. Сверьте название устройства в приложении DJI.'))
     const wifi=/Wi-Fi/.test(selected.note)
     const usb=!wifi||/USB/.test(selected.note)
     return section(selected.name,'<div id="eqConnection">'+diagnostics(link)+'</div>'+hint(selected.note)+
@@ -1086,7 +1090,7 @@
     switch(action){
       case 'tab':tab=i;window.scrollTo(0,0);break
       case 'report':
-        Sky.save('json',JSON.stringify({connection:report(link,selected.sdk)}));return
+        Sky.save('json',JSON.stringify({connection:report(link,connectionSdk(link))}));return
       case 'batteryReport':{
         const b=pack()
         ask('В отчёт войдут метка батареи, даты, замеры и ваши заметки. Сохранить локальный JSON?',()=>{
@@ -1309,6 +1313,7 @@
     if(!root.hidden)render()
   }
   window.equipmentView=render
+  window.refreshConnection=()=>{if(tab===0)render()}
   window.equipmentUpdate=(data,old)=>{
     lastDelivery=performance.now()
     if(data.connected&&!old?.connected)sessionId=Date.now()

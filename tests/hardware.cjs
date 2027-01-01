@@ -97,7 +97,12 @@ const url='https://appassets.androidplatform.net/hardware.html'
   assert.match(await text('#sensorView'),/Сенсор 4∶3/)
   await controls.nth(1).selectOption('1')
   assert.match(await text('#sensorView'),/10,07 × 7,56 мм/)
+  await controls.nth(0).selectOption({label:'Phantom 3 SE'})
+  assert.match(await text('#sensorView'),/≈ 6,3 × 4,7 мм/)
+  await page.locator('#sensorView .sensorRefs summary').first().click()
+  assert(await page.locator('#sensorView .sensorRefs a[href*="djzphoto"]').isVisible())
   await controls.nth(0).selectOption({label:'Osmo Nano'})
+  assert.match(await text('#sensorView'),/≈ 8,24 × 6,18 мм/)
   await controls.nth(1).selectOption('1')
   assert.match(await text('#sensorView'),/≈ 9,22 × 6,91 мм/)
   await controls.nth(2).selectOption({label:'Mavic 3TA'})
@@ -106,14 +111,27 @@ const url='https://appassets.androidplatform.net/hardware.html'
   assert.match(await text('#sensorView'),/Нет размеров в мм/)
   assert.equal(await page.locator('.sensorResult rect').count(),0)
   const fields=page.locator('.sensorCustom:visible input')
+  assert.equal(await fields.count(),2)
   await fields.nth(0).fill('6,2')
   for(const value of ['0','-8','abc','100.1','0x4']){
    await fields.nth(1).fill(value)
    assert.equal(await page.locator('.sensorResult rect').count(),0)
+   assert.equal(await fields.nth(1).getAttribute('aria-invalid'),'true')
   }
   await fields.nth(1).fill('4.6')
   assert.match(await text('.sensorResult'),/ручные данные/)
   assert.match(await text('.sensorResult'),/28,52/)
+  assert.equal(await fields.nth(1).getAttribute('aria-invalid'),'false')
+  await controls.nth(0).selectOption({label:'Mini 4 Pro'})
+  assert.equal(await fields.count(),0)
+  await page.locator('.sensorManual:visible').first().click()
+  assert.equal(await fields.count(),2)
+  await fields.nth(0).fill('8,3')
+  await fields.nth(1).fill('6')
+  assert.match(await text('.sensorResult'),/49,8/)
+  await page.locator('.sensorManual:visible').first().click()
+  assert.equal(await fields.count(),0)
+  assert.doesNotMatch(await text('.sensorResult'),/ручные данные/)
   await controls.nth(0).selectOption({label:'Phantom 3 Professional'})
   await controls.nth(0).selectOption({label:'Matrice 5T'})
   assert.equal(await fields.nth(0).inputValue(),'')
@@ -133,7 +151,7 @@ const url='https://appassets.androidplatform.net/hardware.html'
    await page.setInputFiles('#listing',{name:'page.html',mimeType:'text/html',buffer:Buffer.from(input)})
    await page.waitForFunction(s=>document.querySelector('#listingResult').textContent.includes(s),expected)
   }
-  await page.locator('summary').first().click()
+  await page.locator('details:has(#listing) > summary').click()
   await check(saved(),'совпадающей ссылкой')
   assert.equal(await page.evaluate(()=>window.executed),undefined)
   await page.selectOption('#market','RU')
@@ -162,6 +180,33 @@ const url='https://appassets.androidplatform.net/hardware.html'
   await page.selectOption('#area','RU')
   await page.selectOption('#country','RU')
   assert.equal(await page.locator('#service time,#updates time').count(),0)
+  assert.deepEqual(errors,[])
+  // Switch through every channel on a narrow screen, including single-mode devices.
+  const data=require('../app/src/main/assets/sensors')
+  await page.setViewportSize({width:320,height:720})
+  const observed=await page.evaluate(()=>{
+    const [device,mode]=document.querySelectorAll('#sensorView select')
+    const card=document.querySelector('#sensorView .sensorCard')
+    const rows=[]
+    for(const item of device.options){
+      device.value=item.value
+      device.dispatchEvent(new Event('change'))
+      for(const option of mode.options){
+        mode.value=option.value
+        mode.dispatchEvent(new Event('change'))
+        rows.push([item.label,Number(option.value),card.querySelector('b').textContent,
+          document.documentElement.scrollWidth,document.querySelectorAll('.sensorResult rect').length])
+      }
+    }
+    return rows
+  })
+  assert.equal(observed.length,data.channels.length)
+  for(const [name,index,size,width,rects] of observed){
+    const row=data.rowsFor('DJI '+name)[index]
+    assert.equal(width,320,name)
+    assert.equal(data.size(row),size,name)
+    assert.equal(rects,row.mm?2:0,name)
+  }
   assert.deepEqual(errors,[])
   assert.deepEqual(external,[])
   console.log('hardware: 19 aircraft, 316 regional service entries, 18 regional notes, no external requests')

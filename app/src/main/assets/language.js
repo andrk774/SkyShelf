@@ -63,7 +63,24 @@ SDK не подтверждён|SDK unconfirmed
 Координаты недоступны|Coordinates unavailable
 Для этой сборки не задан ключ DJI|No DJI key configured for this build
 Автономный режим · для DJI при страницах 16 КБ нужен Android 16 или новее|Offline mode · DJI on 16 KiB pages requires Android 16 or later
-Название дрона или приложения|Aircraft or app name
+Модель, камера или приложение|Aircraft, camera or app
+Только в справочнике камер|Only in the camera catalog
+Подключено другое устройство|Another device is connected
+Вне каталога|Not in catalog
+Модель не определена|Unknown model
+Ввести свой замер|Enter measurements
+Вернуть оценку|Restore estimate
+Модель или камера|Model or camera
+Камера и режим|Camera and mode
+Выберите камеру|Select a camera
+Свой замер, от 0,01 до 100 мм|Measurements from 0.01 to 100 mm
+Ширина|Width
+Высота|Height
+мм|mm
+Введите число от 0,01 до 100 мм, до 6 знаков после запятой.|Enter a number from 0.01 to 100 mm with up to 6 decimal places.
+Ручные значения действуют до смены камеры и не сохраняются.|Measurements are temporary and reset when you switch cameras.
+Для сравнения площадей нужны обе пары размеров в миллиметрах.|Provide both sizes in millimeters to compare areas.
+Нет размеров в мм|No dimensions in mm
 Поиск модели|Find a model
 Все|All
 ★ Мои|★ Favorites
@@ -262,10 +279,13 @@ ZIP или BIN|ZIP or BIN
   const button=document.getElementById('language')
   let english=read('language','ru')==='en'
   const original=new WeakMap()
-  const labels='button,h1,h2,h3,summary,label,option[value],.cap,.tag,#found,#checklist label,#details p,#live p,#live b,#comparison b,#hubLogin p,#hubLogin small,#media .panel>p,#edit small,#updates .panel>p,#updates .panel>b,#tracks>small,#desk small,#desk .panel>p'
+  const labels='button,h1,h2,h3,summary,label,.sensorCustom,.sensorCustom p,.sensorResult,.sensorData b,#list .panel>p,option[value],.cap,.tag,#found,#checklist label,#details p,#live p,#live b,#comparison b,#hubLogin p,#hubLogin small,#media .panel>p,#edit small,#updates .panel>p,#updates .panel>b,#tracks>small,#desk small,#desk .panel>p'
   const skip='input,textarea,code,pre,[data-id-user],.filename,#album,#hubAccount,#model,[data-choice],#jarchive .filename'
   function translate(s){
+    const cameraLabel=s.match(/^([AB] · )(.+)$/)
+    if(cameraLabel&&words.has(cameraLabel[2]))return cameraLabel[1]+words.get(cameraLabel[2])
     return words.get(s)||s.replace(/^Найдено · (\d+)$/,'Found · $1').replace(/^Мои записи · (\d+)$/,'My logs · $1')
+      .replace(/^Источники \((\d+)\)$/,'Sources ($1)')
       .replace(/^Открыть (DJI .+|SkyShelf SDK [45])$/,'Open $1')
       .replace(/^Загрузить (DJI .+) с сайта DJI$/,'Get $1 from DJI')
       .replace(/^Избранное, (.+)$/,'Favorite, $1').replace(/^Закрепить · (.+)$/,(_,name)=>'Pin · '+(words.get(name)||name))
