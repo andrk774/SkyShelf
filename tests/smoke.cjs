@@ -24,6 +24,14 @@ const origin='https://appassets.androidplatform.net/'
  const checkWidth=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}
  await page.waitForFunction(()=>document.getElementById('model').textContent.includes('Phantom'))
+ // A reused canvas must discard the previous route's hit targets even without GPS.
+ assert.deepEqual(await page.evaluate(()=>{
+   const canvas=document.createElement('canvas')
+   return [[[0,52,12],[1,53,13]],[[0,null,null]],[[0,51,14]],[]].map(rows=>{
+     plot(rows,canvas)
+     return canvas.coords.filter(Boolean).length
+   })
+ }),[2,0,1,0])
  await checkWidth();await shot('SkyShelf')
  await click('url')
  assert.equal(await page.innerText('[data-act=yes]'),'Открыть')
