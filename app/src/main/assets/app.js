@@ -279,7 +279,11 @@ function plot(rows,c=$('route'),opt={}){
   for(let x=0;x<720;x+=40){ctx.moveTo(x,0);ctx.lineTo(x,322)}
   for(let y=0;y<322;y+=40){ctx.moveTo(0,y);ctx.lineTo(720,y)}
   ctx.stroke()
-  if(!valid.length){ctx.fillStyle='#e4fffa';ctx.font='28px sans-serif';ctx.fillText('Нет координат GPS',55,150);return}
+  if(!valid.length){
+    c.coords=[]
+    ctx.fillStyle='#e4fffa';ctx.font='28px sans-serif';ctx.fillText('Нет координат GPS',55,150)
+    return
+  }
   const lon=valid[0][2],lat=valid[0][1],scale=Math.cos(lat*Math.PI/180)
   const xy=rows.map(p=>p[1]==null?null:[(((p[2]-lon)+540)%360-180)*scale,lat-p[1]])
   const x=xy.filter(Boolean).map(p=>p[0]),y=xy.filter(Boolean).map(p=>p[1])
